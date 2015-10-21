@@ -81,7 +81,7 @@ class MclData {
         // Get the first post
         $first_post_array = get_posts( "posts_per_page=1&order=asc" );
         $first_post = array_shift( $first_post_array );
-        $first_post_date = new DateTime( $first_post->post_date );
+        $first_post_date = new DateTime( (new DateTime( $first_post->post_date ) )->format( 'Y-m-d' ) );
         $data->first_post_date = $first_post_date;
 
         // Get first date an month for the graphs
@@ -173,6 +173,8 @@ class MclData {
         $data->cat_non_serial = $cat_non_serial;
 
         $data->most_consumed = self::get_most_consumed();
+
+        $data->average_consumption_development = self::get_average_consumption_development( $categories, $first_post_date->format( 'Y-m-d' ), $number_of_days );
 
         return $data;
     }
@@ -415,13 +417,13 @@ class MclData {
                    SUM(m1.meta_value) AS count,
                    GROUP_CONCAT(DISTINCT r1.term_taxonomy_id
                                 ORDER BY r1.term_taxonomy_id) AS cats
-            FROM wp_posts p1
-            LEFT OUTER JOIN wp_term_relationships AS r1 ON p1.ID = r1.object_id
-            LEFT OUTER JOIN wp_postmeta AS m1 ON p1.ID = m1.post_id,
-                                                 wp_posts AS p2
-            LEFT JOIN wp_term_relationships AS r2 ON p2.ID = r2.object_ID
-            LEFT JOIN wp_term_taxonomy AS t2 ON r2.term_taxonomy_id = t2.term_taxonomy_id
-            LEFT JOIN wp_terms AS terms2 ON t2.term_id = terms2.term_id
+            FROM {$wpdb->prefix}posts p1
+            LEFT OUTER JOIN {$wpdb->prefix}term_relationships AS r1 ON p1.ID = r1.object_id
+            LEFT OUTER JOIN {$wpdb->prefix}postmeta AS m1 ON p1.ID = m1.post_id,
+                 {$wpdb->prefix}posts AS p2
+            LEFT JOIN {$wpdb->prefix}term_relationships AS r2 ON p2.ID = r2.object_ID
+            LEFT JOIN {$wpdb->prefix}term_taxonomy AS t2 ON r2.term_taxonomy_id = t2.term_taxonomy_id
+            LEFT JOIN {$wpdb->prefix}terms AS terms2 ON t2.term_id = terms2.term_id
             WHERE p1.post_status = 'publish'
               AND p1.post_type = 'post'
               AND m1.meta_key = 'mcl_number'
@@ -442,6 +444,92 @@ class MclData {
         }
 
         return $stats;
+    }
+
+    private static function get_average_consumption_development( $categories, $first_date, $number_of_days ) {
+        global $wpdb;
+
+        // Dates array
+        $all_dates = array();
+        for ( $i = 0; $i < $number_of_days; $i++ ) {
+            $day = date( 'Y-m-d', strtotime( "-" . $i . " day", strtotime( date( 'Y-m-d' ) ) ) );
+            array_push( $all_dates, $day );
+        }
+        $all_dates = array_reverse( $all_dates );
+
+        // Data array
+        $data = array();
+
+        // Legend
+        $legend_array = array();
+        $legend_array[] = "Date";
+        foreach ( $categories as $wp_category ) {
+            $legend_array[] = $wp_category->name;
+        }
+        $legend_array[] = __( 'Total', 'media-consumption-log' );
+        $data[] = $legend_array;
+
+        // Add dates
+        for ( $i = 0; $i < count( $all_dates ); $i++ ) {
+            $dates_array = array();
+            $date = DateTime::createFromFormat( 'Y-m-d', $all_dates[$i] );
+            $dates_array[] = $date->format( MclSettings::get_statistics_daily_date_format() );
+            $data[] = $dates_array;
+        }
+
+        // Sum array
+        $sum = array();
+
+        for ( $i = 0; $i < count( $all_dates ); $i++ ) {
+            $sum[] = 0;
+        }
+
+        foreach ( $categories as $wp_category ) {
+            $db_data = $wpdb->get_results( "
+                SELECT DATE_FORMAT(post_date, '%Y-%m-%d') AS date, SUM(meta_value) AS number
+                FROM {$wpdb->prefix}posts p
+                LEFT OUTER JOIN {$wpdb->prefix}term_relationships r ON r.object_id = p.ID
+                LEFT OUTER JOIN {$wpdb->prefix}postmeta m ON m.post_id = p.ID
+                WHERE post_status = 'publish'
+                  AND post_type = 'post'
+                  AND meta_key = 'mcl_number'
+                  AND post_date >= '{$first_date}'
+                  AND term_taxonomy_id = '{$wp_category->term_id}'
+                GROUP BY DATE_FORMAT(post_date, '%Y-%m-%d')
+                ORDER BY date DESC
+            " );
+
+            $cat_sum = 0;
+
+            for ( $i = 0; $i < count( $all_dates ); $i++ ) {
+                $value = null;
+
+                foreach ( $db_data as $db_day ) {
+                    if ( $db_day->date == $all_dates[$i] ) {
+                        $value = $db_day;
+                        break;
+                    }
+                }
+
+                if ( $value == null ) {
+                    $value = new stdClass();
+                    $value->date = $all_dates[$i];
+                    $value->number = 0;
+                }
+
+                $cat_sum += $value->number;
+
+                $sum[$i] += $cat_sum;
+
+                $data[$i + 1][] = number_format( $cat_sum / ($i + 1), 2 );
+            }
+        }
+
+        for ( $i = 0; $i < count( $sum ); $i++ ) {
+            $data[$i + 1][] = number_format( $sum[$i] / ($i + 1), 2 );
+        }
+
+        return $data;
     }
 
 }

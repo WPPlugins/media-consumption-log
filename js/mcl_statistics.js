@@ -23,6 +23,7 @@ google.load('visualization', '1.0', {
 google.setOnLoadCallback(drawDailyChart);
 google.setOnLoadCallback(drawMonthlyChart);
 google.setOnLoadCallback(drawHourlyChart);
+google.setOnLoadCallback(drawAverrageDevelopmentChart);
 
 function drawDailyChart() {
     var daily_data_array = JSON.parse(js_params.daily);
@@ -178,10 +179,63 @@ function drawHourlyChart() {
     chart.draw(data, options);
 }
 
+function drawAverrageDevelopmentChart() {
+    var averrage_data_array = JSON.parse(js_params.average);
+    for (var i = 1; i < averrage_data_array.length; i++) {
+        averrage_data_array[i][0] = averrage_data_array[i][0] + "";
+    }
+    var data = google.visualization.arrayToDataTable(averrage_data_array);
+
+    var options = {
+        height: 400,
+        legend: {
+            position: 'top',
+            maxLines: 4,
+            alignment: 'center'
+        },
+        bar: {
+            groupWidth: '100%'
+        },
+        focusTarget: 'category',
+        chartArea: {
+            left: 50,
+            top: 80,
+            width: '90%',
+            height: 260,
+        },
+        isStacked: true,
+        hAxis: {
+            slantedText: true,
+            slantedTextAngle: 45
+        },
+        vAxis: {
+            viewWindow: {
+                max: averrage_data_array[averrage_data_array.length - 1][averrage_data_array[averrage_data_array.length - 1].length - 1] + 5
+            }
+        },
+        lineWidth: 0.1,
+        areaOpacity: 1
+    };
+
+    var series = {};
+    series[data.getNumberOfColumns() - 2] = {
+        color: 'transparent',
+        targetAxisIndex: 1,
+        pointsVisible: false,
+        visibleInLegend: false
+    };
+
+    options["series"] = series;
+
+    var chart = new google.visualization.AreaChart(document.getElementById('average_consumption_development_chart_div'));
+    chart.draw(data, options);
+}
+
 jQuery(document).ready(function ($) {
     $(window).resize(function () {
         drawDailyChart();
         drawMonthlyChart();
         drawHourlyChart();
+        drawAverrageDevelopmentChart();
     });
 });

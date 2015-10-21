@@ -190,11 +190,12 @@ class MclStatistics {
             $hourly_data[$i + 1][] = $total;
             $hourly_data[$i + 1][] = $total;
         }
-
+        
         $js_params = array(
             'daily' => json_encode( $daily_data, JSON_NUMERIC_CHECK ),
             'monthly' => json_encode( $monthly_data, JSON_NUMERIC_CHECK ),
-            'hourly' => json_encode( $hourly_data, JSON_NUMERIC_CHECK )
+            'hourly' => json_encode( $hourly_data, JSON_NUMERIC_CHECK ),
+            'average' => json_encode( $data->average_consumption_development, JSON_NUMERIC_CHECK )
         );
 
         // Output js
@@ -206,10 +207,11 @@ class MclStatistics {
         $html = "\n<div>"
                 . "\n  <ul>"
                 . "\n    <li><a href=\"#daily-consumption-chart\">" . __( 'Daily consumption', 'media-consumption-log' ) . "</a></li>"
-                . "\n    <li><a href=\"#monthly-consumption-chart\">" . __( 'Monthly consumption', 'media-consumption-log' ) . "</a></li>"
                 . "\n    <li><a href=\"#hourly-consumption-chart\">" . __( 'Hourly consumption', 'media-consumption-log' ) . "</a></li>"
+                . "\n    <li><a href=\"#monthly-consumption-chart\">" . __( 'Monthly consumption', 'media-consumption-log' ) . "</a></li>"
                 . "\n    <li><a href=\"#total-consumption\">" . __( 'Total consumption', 'media-consumption-log' ) . "</a></li>"
                 . "\n    <li><a href=\"#average-consumption\">" . __( 'Average consumption', 'media-consumption-log' ) . "</a></li>"
+                . "\n    <li><a href=\"#average-consumption-development-chart\">" . __( 'Average consumption development', 'media-consumption-log' ) . "</a></li>"
                 . "\n    <li><a href=\"#consumption-count\">" . __( 'Consumption amount', 'media-consumption-log' ) . "</a></li>"
                 . "\n    <li><a href=\"#most-consumed\">" . __( 'Most consumed', 'media-consumption-log' ) . "</a></li>"
                 . "\n   </ul>"
@@ -219,13 +221,13 @@ class MclStatistics {
         $html .= "\n\n<h4 id=\"daily-consumption-chart\">" . __( 'Daily consumption', 'media-consumption-log' ) . "</h4><hr />"
                 . "\n<div id=\"daily_chart_div\"></div>";
 
-        // Monthly graph
-        $html .= "\n\n<h4 id=\"monthly-consumption-chart\">" . __( 'Monthly consumption', 'media-consumption-log' ) . "</h4><hr />"
-                . "\n<div id=\"monthly_chart_div\"></div>";
-
         // Hourly graph
         $html .= "\n\n<h4 id=\"hourly-consumption-chart\">" . __( 'Hourly consumption', 'media-consumption-log' ) . "</h4><hr />"
                 . "\n<div id=\"hourly_chart_div\"></div>";
+
+        // Monthly graph
+        $html .= "\n\n<h4 id=\"monthly-consumption-chart\">" . __( 'Monthly consumption', 'media-consumption-log' ) . "</h4><hr />"
+                . "\n<div id=\"monthly_chart_div\"></div>";
 
         // Total consumption
         $html .= "\n\n<h4 id=\"total-consumption\">" . __( 'Total consumption', 'media-consumption-log' ) . "</h4><hr />"
@@ -238,7 +240,8 @@ class MclStatistics {
                 . "\n  <thead>"
                 . "\n    <tr>"
                 . "\n      <th>" . __( 'Category', 'media-consumption-log' ) . "</th>"
-                . "\n      <th nowrap>#</th><th nowrap>" . __( 'Unit', 'media-consumption-log' ) . "</th>"
+                . "\n      <th nowrap>#</th>"
+                . "\n      <th nowrap>" . __( 'Unit', 'media-consumption-log' ) . "</th>"
                 . "\n    </tr>"
                 . "\n  </thead>"
                 . "\n  <tbody>";
@@ -307,6 +310,10 @@ class MclStatistics {
                 . "\n  </tfoot>"
                 . "\n</table>"
                 . "\n<p>{$since_string}</p>";
+
+        // Average consumption development
+        $html .= "\n\n<h4 id=\"average-consumption-development-chart\">" . __( 'Average consumption development', 'media-consumption-log' ) . "</h4><hr />"
+                . "\n<div id=\"average_consumption_development_chart_div\"></div>";
 
         // Consumption count
         $html .= "\n\n<h4 id=\"consumption-count\">" . __( 'Consumption amount', 'media-consumption-log' ) . "</h4><hr />"

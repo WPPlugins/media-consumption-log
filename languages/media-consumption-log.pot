@@ -5,7 +5,7 @@ msgstr ""
 "Project-Id-Version: Media Consumption Log\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: Mon Jun 01 2015 13:16:15 GMT+0200\n"
-"POT-Revision-Date: Thu Jul 02 2015 19:15:27 GMT+0200\n"
+"POT-Revision-Date: Mon Oct 19 2015 22:26:34 GMT+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -24,7 +24,7 @@ msgstr ""
 "esc_html_x:1,2c;comments_number_link:2,3;t:1;st:1;trans:1;transChoice:1,2\n"
 "X-Generator: Loco - https://localise.biz/"
 
-#: ../MclAdminHooks.php:65 ../MclAdminHooks.php:65 ../MclHooks.php:46 ..
+#: ../MclAdminHooks.php:65 ../MclAdminHooks.php:65 ../MclHooks.php:47 ..
 #: /MclQuickPost.php:76 ../MclQuickPost.php:245
 msgid "Quick Post"
 msgstr ""
@@ -34,8 +34,8 @@ msgstr ""
 msgid "Serial Status"
 msgstr ""
 
-#: ../MclAdminHooks.php:67 ../MclAdminHooks.php:67 ../MclForgotten.php:64 ..
-#: /MclForgotten.php:126 ../MclSettings.php:348
+#: ../MclAdminHooks.php:67 ../MclAdminHooks.php:67 ../MclForgotten.php:65 ..
+#: /MclForgotten.php:127 ../MclSettings.php:348
 msgid "Forgotten"
 msgstr ""
 
@@ -47,35 +47,39 @@ msgstr ""
 msgid "Title can't be empty!"
 msgstr ""
 
-#: ../MclForgotten.php:24 ../MclQuickPost.php:67 ../MclSerialStatus.php:55 ..
+#: ../MclForgotten.php:25 ../MclQuickPost.php:67 ../MclSerialStatus.php:55 ..
 #: /MclSettings.php:265
 msgid "You do not have sufficient permissions to access this page."
 msgstr ""
 
-#: ../MclForgotten.php:65 ../MclQuickPost.php:78 ../MclSerialStatus.php:66 ..
+#: ../MclForgotten.php:66 ../MclQuickPost.php:78 ../MclSerialStatus.php:66 ..
 #: /MclStatistics.php:32 ../MclStatus.php:30
 msgid "Nothing here yet!"
 msgstr ""
 
-#: ../MclForgotten.php:97 ../MclSerialStatus.php:188 ../MclSerialStatus.php:242 ..
+#: ../MclForgotten.php:89
+msgid "of"
+msgstr ""
+
+#: ../MclForgotten.php:98 ../MclSerialStatus.php:188 ../MclSerialStatus.php:242 ..
 #: /MclSerialStatus.php:296 ../MclStatus.php:203 ../MclStatus.php:282
 msgid "Name"
 msgstr ""
 
-#: ../MclForgotten.php:98 ../MclStatus.php:285
+#: ../MclForgotten.php:99 ../MclStatus.php:285
 msgid "Last"
 msgstr ""
 
-#: ../MclForgotten.php:99
+#: ../MclForgotten.php:100
 msgid "Days ago"
 msgstr ""
 
-#: ../MclForgotten.php:134 ../MclQuickPost.php:255 ../MclSerialStatus.php:341 ..
+#: ../MclForgotten.php:135 ../MclQuickPost.php:255 ../MclSerialStatus.php:341 ..
 #: /MclSettings.php:287 ../MclStatus.php:48 ../MclStatus.php:95
 msgid "Quick Navigation"
 msgstr ""
 
-#: ../MclHelper.php:48 ../MclHelper.php:139 ../MclSettings.php:56
+#: ../MclHelpers.php:48 ../MclHelpers.php:139 ../MclSettings.php:56
 msgid "and"
 msgstr ""
 
@@ -108,26 +112,26 @@ msgstr ""
 msgid "Edit before posting"
 msgstr ""
 
-#: ../MclQuickPost.php:254 ../MclSerialStatus.php:339 ../MclStatistics.php:234 ..
-#: /MclStatistics.php:274 ../MclStatistics.php:317 ../MclStatus.php:46 ..
+#: ../MclQuickPost.php:254 ../MclSerialStatus.php:339 ../MclStatistics.php:242 ..
+#: /MclStatistics.php:283 ../MclStatistics.php:330 ../MclStatus.php:46 ..
 #: /MclStatus.php:94
 msgid "Category"
 msgstr ""
 
 #: ../MclSerialStatus.php:90 ../MclSerialStatus.php:164 ../MclSerialStatus.php:
-#: 260 ../MclSerialStatus.php:314 ../MclStatistics.php:318 ../MclStatus.php:65 ..
+#: 260 ../MclSerialStatus.php:314 ../MclStatistics.php:331 ../MclStatus.php:65 ..
 #: /MclStatus.php:149
 msgid "Running"
 msgstr ""
 
 #: ../MclSerialStatus.php:110 ../MclSerialStatus.php:206 ../MclSerialStatus.php:
-#: 219 ../MclSerialStatus.php:314 ../MclStatistics.php:319 ../MclStatus.php:70 ..
+#: 219 ../MclSerialStatus.php:314 ../MclStatistics.php:332 ../MclStatus.php:70 ..
 #: /MclStatus.php:154
 msgid "Complete"
 msgstr ""
 
 #: ../MclSerialStatus.php:130 ../MclSerialStatus.php:206 ../MclSerialStatus.php:
-#: 260 ../MclSerialStatus.php:273 ../MclStatistics.php:320 ../MclStatus.php:75 ..
+#: 260 ../MclSerialStatus.php:273 ../MclStatistics.php:333 ../MclStatus.php:75 ..
 #: /MclStatus.php:159
 msgid "Abandoned"
 msgstr ""
@@ -322,69 +326,96 @@ msgstr ""
 msgid "Nothing found!"
 msgstr ""
 
-#: ../MclStatistics.php:202 ../MclStatistics.php:213
+#: ../MclStatistics.php:68 ../MclStatistics.php:136 ../MclStatistics.php:176 ..
+#: /MclStatistics.php:265 ../MclStatistics.php:306 ../MclStatistics.php:334 ..
+#: /MclStatistics.php:369
+msgid "Total"
+msgstr ""
+
+#: ../MclStatistics.php:209 ../MclStatistics.php:221
 msgid "Daily consumption"
 msgstr ""
 
-#: ../MclStatistics.php:203 ../MclStatistics.php:217
-msgid "Monthly consumption"
-msgstr ""
-
-#: ../MclStatistics.php:204 ../MclStatistics.php:221
+#: ../MclStatistics.php:210 ../MclStatistics.php:225
 msgid "Hourly consumption"
 msgstr ""
 
-#: ../MclStatistics.php:205 ../MclStatistics.php:225
+#: ../MclStatistics.php:211 ../MclStatistics.php:229
+msgid "Monthly consumption"
+msgstr ""
+
+#: ../MclStatistics.php:212 ../MclStatistics.php:233
 msgid "Total consumption"
 msgstr ""
 
-#: ../MclStatistics.php:206 ../MclStatistics.php:265
+#: ../MclStatistics.php:213 ../MclStatistics.php:274
 msgid "Average consumption"
 msgstr ""
 
-#: ../MclStatistics.php:207 ../MclStatistics.php:306
+#: ../MclStatistics.php:214 ../MclStatistics.php:315
+msgid "Average consumption development"
+msgstr ""
+
+#: ../MclStatistics.php:215 ../MclStatistics.php:319
 msgid "Consumption amount"
 msgstr ""
 
-#: ../MclStatistics.php:208 ../MclStatistics.php:370
+#: ../MclStatistics.php:216 ../MclStatistics.php:383
 msgid "Most consumed"
 msgstr ""
 
-#: ../MclStatistics.php:235 ../MclStatistics.php:276 ../MclStatistics.php:381
+#: ../MclStatistics.php:244 ../MclStatistics.php:285 ../MclStatistics.php:394
 msgid "Unit"
 msgstr ""
 
-#: ../MclStatistics.php:250
+#: ../MclStatistics.php:259
 #, php-format
 msgid "Total comsumption, since the first post on the %DATE% (%DAYS% days)."
 msgstr ""
 
-#: ../MclStatistics.php:256 ../MclStatistics.php:297 ../MclStatistics.php:321 ..
-#: /MclStatistics.php:356
-msgid "Total"
-msgstr ""
-
-#: ../MclStatistics.php:291
+#: ../MclStatistics.php:300
 #, php-format
 msgid "Average a day, since the first post on the %DATE% (%DAYS% days)."
 msgstr ""
 
-#: ../MclStatistics.php:349
+#: ../MclStatistics.php:362
 #, php-format
 msgid ""
 "Total count of different %CATEGORIES%, since the first post on the %DATE% "
 "(%DAYS% days)."
 msgstr ""
 
-#: ../MclStatistics.php:367
+#: ../MclStatistics.php:380
 #, php-format
 msgid "Most consumed serials, since the first post on the %DATE% (%DAYS% days)."
 msgstr ""
 
-#: ../MclStatistics.php:379
+#: ../MclStatistics.php:392
 msgid "Serial"
 msgstr ""
 
-#: ../MclStatistics.php:380
+#: ../MclStatistics.php:393
 msgid "Count"
+msgstr ""
+
+#. Name of the plugin
+msgid "Media Consumption Log"
+msgstr ""
+
+#. URI of the plugin
+msgid "https://github.com/hurik/wordpress-media-consumption-log"
+msgstr ""
+
+#. Description of the plugin
+msgid ""
+"This plugin helps you to keep track of the tv shows, movies, books, comics, "
+"games and other things you are consuming."
+msgstr ""
+
+#. Author of the plugin
+msgid "Andreas Giemza"
+msgstr ""
+
+#. Author URI of the plugin
+msgid "http://www.andreasgiemza.de"
 msgstr ""
