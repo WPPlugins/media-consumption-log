@@ -1,7 +1,7 @@
 <?php
 
 /*
-  Copyright (C) 2014-2015 Andreas Giemza <andreas@giemza.net>
+  Copyright (C) 2014-2016 Andreas Giemza <andreas@giemza.net>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -40,6 +40,10 @@ class MclCommaInTags {
         }
 
         return $tags_arr_new;
+    }
+
+    public static function replace( &$string ) {
+        return str_replace( '--', ', ', $string );
     }
 
 }

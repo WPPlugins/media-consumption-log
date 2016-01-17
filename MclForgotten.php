@@ -1,7 +1,7 @@
 <?php
 
 /*
-  Copyright (C) 2014-2015 Andreas Giemza <andreas@giemza.net>
+  Copyright (C) 2014-2016 Andreas Giemza <andreas@giemza.net>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -104,15 +104,13 @@ class MclForgotten {
 
             $alternate = false;
 
-            MclCommaInTags::comma_tags_filter( $category->forgotten );
-
             foreach ( $category->forgotten as $tag ) {
-                $tag_title = htmlspecialchars( $tag->name );
+                $tag_title = htmlspecialchars( $data->tags[$tag->tag_term_id]->tag_name );
                 $status = MclHelpers::get_last_consumed( $tag->post_title );
                 $post_title = htmlspecialchars( $tag->post_title );
 
                 $html .= "\n    <tr" . ($alternate ? " class=\"alternate\"" : "") . ">"
-                        . "\n      <td><a href=\"{$tag->tag_link}\" title=\"{$tag_title}\">{$tag_title}</a></td>"
+                        . "\n      <td><a href=\"{$data->tags[$tag->tag_term_id]->tag_link}\" title=\"{$tag_title}\">{$tag_title}</a></td>"
                         . "\n      <td nowrap><a href=\"{$tag->post_link}\" title=\"{$post_title}\">{$status}</a></td>"
                         . "\n      <td nowrap>{$tag->forgotten}</td>"
                         . "\n    </tr>";

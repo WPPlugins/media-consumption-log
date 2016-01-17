@@ -1,7 +1,7 @@
 <?php
 
 /*
-  Copyright (C) 2014-2015 Andreas Giemza <andreas@giemza.net>
+  Copyright (C) 2014-2016 Andreas Giemza <andreas@giemza.net>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -25,6 +25,7 @@ class MclData {
     public static function get_data() {
         $data = get_option( self::option_name );
 
+        // Check if plugin was updated, when yes update data
         if ( $data === false || $data->plugin_version != PLUGIN_VERSION ) {
             return self::update_data();
         }
@@ -37,11 +38,9 @@ class MclData {
 
         // Set the default timezone
         date_default_timezone_set( get_option( 'timezone_string' ) );
-        // Check if mcl_data is up to date
-        $date_current = new DateTime( date( 'Y-m-d' ) );
-        $number_of_days = $date_current->diff( $data->first_post_date )->format( "%a" ) + 1;
 
-        if ( $data->number_of_days != $number_of_days ) {
+        // Check if mcl_data is up to date
+        if ( $data->creation_date != date( 'Y-m-d' ) ) {
             return self::update_data();
         }
 
@@ -51,6 +50,7 @@ class MclData {
     public static function update_data() {
         $data = self::build_data();
 
+        // Check if option already exists
         if ( get_option( self::option_name ) !== false ) {
             update_option( self::option_name, $data );
         } else {
@@ -61,475 +61,449 @@ class MclData {
     }
 
     public static function build_data() {
+        global $wpdb;
+
         // Set the default timezone
         date_default_timezone_set( get_option( 'timezone_string' ) );
 
+        // Create the data field
         $data = new stdClass;
 
+        // Save the plugin version
         $data->plugin_version = PLUGIN_VERSION;
 
+        // Save the creation date of data for get_data_up_to_date()
+        $data->creation_date = date( 'Y-m-d' );
+
+        // Get all posts with category, tag, mcl_number and tag status
+        $posts = $wpdb->get_results( "
+            SELECT posts_with_data.*,
+                   IFNULL(mcl_status.status, 0) AS tag_in_cat_status
+            FROM
+              (SELECT posts.*,
+                      postmeta.meta_value AS post_mcl,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'category', terms.term_id, NULL)) AS cat_id,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'category', terms.name, NULL)) AS cat_name,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', terms.term_id, NULL)) AS tag_term_id,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', terms.name, NULL)) AS tag_name,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', terms.slug, NULL)) AS tag_slug,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', terms.term_group, NULL)) AS tag_term_group,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', term_taxonomy.term_taxonomy_id, NULL)) AS tag_term_taxonomy_id,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', term_taxonomy.taxonomy, NULL)) AS tag_taxonomy,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', term_taxonomy.description, NULL)) AS tag_description,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', term_taxonomy.parent, NULL)) AS tag_parent,
+                      GROUP_CONCAT(IF(term_taxonomy.taxonomy = 'post_tag', term_taxonomy.count, NULL)) AS tag_count
+               FROM {$wpdb->prefix}posts posts
+               LEFT OUTER JOIN {$wpdb->prefix}term_relationships term_relationships ON term_relationships.object_id = posts.ID
+               LEFT OUTER JOIN {$wpdb->prefix}terms terms ON terms.term_id = term_relationships.term_taxonomy_id
+               LEFT OUTER JOIN {$wpdb->prefix}term_taxonomy term_taxonomy ON term_taxonomy.term_taxonomy_id = term_relationships.term_taxonomy_id
+               LEFT OUTER JOIN {$wpdb->prefix}postmeta postmeta ON postmeta.post_id = posts.ID
+               WHERE posts.post_status = 'publish'
+                 AND posts.post_type = 'post'
+                 AND postmeta.meta_key = 'mcl_number'
+               GROUP BY posts.ID
+               ORDER BY posts.post_date ASC) AS posts_with_data
+            LEFT JOIN {$wpdb->prefix}mcl_status AS mcl_status ON posts_with_data.tag_term_id = mcl_status.tag_id
+                                                             AND posts_with_data.cat_id = mcl_status.cat_id
+        " );
+
+        // Get first post date (with mcl number)
+        $data->first_post_date = new DateTime( (new DateTime( $posts[0]->post_date ) )->format( 'Y-m-d' ) );
+
+        // Get the number of days since first post
+        $data->number_of_days = (new DateTime( date( 'Y-m-d' ) ) )->diff( $data->first_post_date )->format( "%a" ) + 1;
+
         // Get the categories
-        $monitored_categories_serials = MclSettings::get_monitored_categories_serials();
-        $monitored_categories_non_serials = MclSettings::get_monitored_categories_non_serials();
+        $data->categories = MclSettings::get_all_monitored_categories();
 
-        if ( !empty( $monitored_categories_serials ) && !empty( $monitored_categories_non_serials ) ) {
-            $categories = get_categories( "hide_empty=0&include=" . MclSettings::get_monitored_categories_serials() . "," . MclSettings::get_monitored_categories_non_serials() );
-        } else {
-            $categories = array();
+        // mcl_number count of categories
+        $data->total_consumption = array();
+
+        // List of all tags, with mcl_number count (mcl_total) and categories in which they are used (cats)
+        $data->tags = array();
+
+        $data->milestones = array();
+        $status = array();
+        $hourly_consumption = array();
+        $monthly_consumption = array();
+        $daily_consumption = array();
+
+        // Variables for milestones
+        $current_mcl_count = 0;
+        $milestone = 0;
+
+        foreach ( $posts as &$post ) {
+            // Count mcl_number of categories
+            if ( array_key_exists( $post->cat_id, $data->total_consumption ) ) {
+                $data->total_consumption[$post->cat_id] += $post->post_mcl;
+            } else {
+                $data->total_consumption[$post->cat_id] = $post->post_mcl;
+            }
+
+            // Get tags, mcl_number of tag and cats in which they are used
+            if ( array_key_exists( $post->tag_term_id, $data->tags ) ) {
+                $post->mcl_total = $data->tags[$post->tag_term_id]->mcl_total + $post->post_mcl;
+                $post->cats = $data->tags[$post->tag_term_id]->cats;
+
+                if ( !in_array( $post->cat_id, $post->cats ) ) {
+                    $post->cats[] = $post->cat_id;
+                }
+            } else {
+                $post->mcl_total = $post->post_mcl;
+                $post->cats = array( $post->cat_id );
+            }
+
+            $data->tags[$post->tag_term_id] = $post;
+
+            // Sort tags by category, status and letter
+            if ( !array_key_exists( $post->cat_id, $status ) ) {
+                $status[$post->cat_id] = array();
+            }
+
+            if ( !array_key_exists( $post->tag_in_cat_status, $status[$post->cat_id] ) ) {
+                $status[$post->cat_id][$post->tag_in_cat_status] = array();
+            }
+
+            $firstletter = '#';
+            if ( preg_match( '/^[a-z]/i', trim( $post->tag_name[0] ) ) ) {
+                $firstletter = strtoupper( trim( $post->tag_name[0] ) );
+            }
+
+            if ( !array_key_exists( $firstletter, $status[$post->cat_id][$post->tag_in_cat_status] ) ) {
+                $status[$post->cat_id][$post->tag_in_cat_status][$firstletter] = array();
+            }
+
+            if ( !array_key_exists( $post->tag_term_id, $status[$post->cat_id][$post->tag_in_cat_status][$firstletter] ) ) {
+                $status[$post->cat_id][$post->tag_in_cat_status][$firstletter][$post->tag_term_id] = $post;
+            } else {
+                $old_number_array = explode( " ", trim( $status[$post->cat_id][$post->tag_in_cat_status][$firstletter][$post->tag_term_id]->post_title ) );
+                $new_number_array = explode( " ", trim( $post->post_title ) );
+
+                $old_number = end( $old_number_array );
+                $new_number = end( $new_number_array );
+
+                if ( !is_numeric( $old_number ) && (preg_match( '/[SE]/', $old_number ) || preg_match( '/[VC]/', $old_number ) || preg_match( '/[CP]/', $old_number )) ) {
+                    $old_number = preg_replace( "/[SEVCP]/", "", $old_number );
+                }
+
+                if ( !is_numeric( $new_number ) && (preg_match( '/[SE]/', $new_number ) || preg_match( '/[VC]/', $new_number ) || preg_match( '/[CP]/', $new_number )) ) {
+                    $new_number = preg_replace( "/[SEVCP]/", "", $new_number );
+                }
+
+                if ( !is_numeric( $new_number ) || !is_numeric( $old_number ) || $new_number >= $old_number ) {
+                    $status[$post->cat_id][$post->tag_in_cat_status][$firstletter][$post->tag_term_id] = $post;
+                }
+            }
+
+            // Get milestones
+            $current_mcl_count += $post->post_mcl;
+
+            if ( $milestone <= $current_mcl_count ) {
+                $post->milestone = $milestone;
+                $post->post_link = get_permalink( $post );
+                $milestone += 2500;
+
+                $data->milestones[] = $post;
+            }
+
+            // Build graph data
+            if ( !array_key_exists( $post->cat_id, $hourly_consumption ) ) {
+                $hourly_consumption[$post->cat_id] = array();
+                $monthly_consumption[$post->cat_id] = array();
+                $daily_consumption[$post->cat_id] = array();
+            }
+
+            $date = new DateTime( $post->post_date );
+
+            // Hourly graph
+            if ( array_key_exists( $date->format( "G" ), $hourly_consumption[$post->cat_id] ) ) {
+                $hourly_consumption[$post->cat_id][$date->format( "G" )] += $post->post_mcl;
+            } else {
+                $hourly_consumption[$post->cat_id][$date->format( "G" )] = $post->post_mcl;
+            }
+
+            // Monthly graph
+            if ( array_key_exists( $date->format( "Y-m" ), $monthly_consumption[$post->cat_id] ) ) {
+                $monthly_consumption[$post->cat_id][$date->format( "Y-m" )] += $post->post_mcl;
+            } else {
+                $monthly_consumption[$post->cat_id][$date->format( "Y-m" )] = $post->post_mcl;
+            }
+
+            // Daily graph
+            if ( array_key_exists( $date->format( "Y-m-d" ), $daily_consumption[$post->cat_id] ) ) {
+                $daily_consumption[$post->cat_id][$date->format( "Y-m-d" )] += $post->post_mcl;
+            } else {
+                $daily_consumption[$post->cat_id][$date->format( "Y-m-d" )] = $post->post_mcl;
+            }
         }
 
-        // Get the first post
-        $first_post_array = get_posts( "posts_per_page=1&order=asc" );
-        $first_post = array_shift( $first_post_array );
-        $first_post_date = new DateTime( (new DateTime( $first_post->post_date ) )->format( 'Y-m-d' ) );
-        $data->first_post_date = $first_post_date;
+        // Process data
+        // Get link of the tags and replace "--" with ", "
+        foreach ( $data->tags as &$tag ) {
+            $tag->tag_name = MclCommaInTags::replace( $tag->tag_name );
 
-        // Get first date an month for the graphs
-        if ( MclSettings::get_statistics_daily_count() != 0 ) {
-            $first_date = date( 'Y-m-d', strtotime( "-" . (MclSettings::get_statistics_daily_count() - 1) . " day", strtotime( date( 'Y-m-d' ) ) ) );
-        } else {
-            $first_date = $data->first_post_date->format( 'Y-m-d' );
+            $temp_tag = new stdClass();
+            $temp_tag->term_id = $tag->tag_term_id;
+            $temp_tag->name = $tag->tag_name;
+            $temp_tag->slug = $tag->tag_slug;
+            $temp_tag->term_group = $tag->tag_term_group;
+            $temp_tag->term_taxonomy_id = $tag->tag_term_taxonomy_id;
+            $temp_tag->taxonomy = $tag->tag_taxonomy;
+            $temp_tag->description = $tag->tag_description;
+            $temp_tag->parent = $tag->tag_parent;
+            $temp_tag->count = $tag->tag_count;
+            $tag->tag_link = get_tag_link( $temp_tag );
         }
 
+        // Sort status array
+        foreach ( $status as &$category ) {
+            ksort( $category, SORT_NATURAL );
 
+            foreach ( $category as &$stati ) {
+                ksort( $stati, SORT_NATURAL );
+
+                foreach ( $stati as &$letter ) {
+                    usort( $letter, function($a, $b) {
+                        return strcmp( $a->tag_name, $b->tag_name );
+                    } );
+                }
+            }
+        }
+
+        $data->tags_count_ongoing = 0;
+        $data->tags_count_complete = 0;
+        $data->tags_count_abandoned = 0;
+        $data->tags_count_total = 0;
+        $data->cat_serial_ongoing = false;
+        $data->cat_serial_complete = false;
+        $data->cat_serial_abandoned = false;
+        $data->cat_non_serial = false;
+
+        // Graphs variables
         if ( MclSettings::get_statistics_monthly_count() != 0 ) {
             $first_month = date( 'Y-m', strtotime( "-" . (MclSettings::get_statistics_monthly_count() - 1) . " month", strtotime( date( 'Y-m' ) ) ) );
         } else {
             $first_month = $data->first_post_date->format( 'Y-m' );
         }
 
-        // Get the number of days since first post
-        $date_current = new DateTime( date( 'Y-m-d' ) );
-        $number_of_days = $date_current->diff( $first_post_date )->format( "%a" ) + 1;
-        $data->number_of_days = $number_of_days;
+        $monthly_dates = array();
 
-        // Total consumption of category
-        $consumption_total = 0;
-        $consumption_average = 0;
+        $i = 0;
 
-        $tags_count_ongoing = 0;
-        $tags_count_complete = 0;
-        $tags_count_abandoned = 0;
+        while ( true ) {
+            $month = date( 'Y-m', strtotime( "-" . $i . " month", strtotime( date( 'Y-m' ) ) ) );
 
-        $cat_serial_ongoing = false;
-        $cat_serial_complete = false;
-        $cat_serial_abandoned = false;
-        $cat_non_serial = false;
+            $monthly_dates[] = $month;
 
-        $data->categories = array();
+            if ( $month == $first_month ) {
+                break;
+            }
 
-        foreach ( $categories as $wp_category ) {
-            $category = new stdClass;
-            $category->term_id = $wp_category->term_id;
-            $category->name = $wp_category->name;
-            $category->slug = $wp_category->slug;
+            $i++;
+        }
 
-            self::get_tags_of_category( $category );
+        $first_day = $data->first_post_date->format( 'Y-m-d' );
 
-            $tags_count_ongoing += $category->mcl_tags_count_ongoing;
-            $tags_count_complete += $category->mcl_tags_count_complete;
-            $tags_count_abandoned += $category->mcl_tags_count_abandoned;
+        $daily_dates = array();
 
-            // Graph data
-            $category->mcl_daily_data = self::get_mcl_number_count_of_category_sorted_by_day( $category->term_id, $first_date );
-            $category->mcl_monthly_data = self::get_mcl_number_count_of_category_sorted_by_month( $category->term_id, $first_month );
-            $category->mcl_hourly_data = self::get_mcl_number_count_of_category_sorted_by_hour( $category->term_id );
-            $category->mcl_consumption_total = self::get_total_mcl_mumber_count_of_category( $category->term_id );
-            $category->mcl_consumption_average = $category->mcl_consumption_total / $number_of_days;
+        $i = 0;
 
-            $consumption_total += $category->mcl_consumption_total;
-            $consumption_average += $category->mcl_consumption_average;
+        while ( true ) {
+            $day = date( 'Y-m-d', strtotime( "-" . $i . " day", strtotime( date( 'Y-m-d' ) ) ) );
 
-            $data->categories[] = $category;
+            $daily_dates[] = $day;
+
+            if ( $day == $first_day ) {
+                break;
+            }
+
+            $i++;
+        }
+
+        foreach ( $data->categories as &$category ) {
+            if ( array_key_exists( MclSerialStatus::RUNNING, $status[$category->term_id] ) ) {
+                $category->mcl_tags_ongoing = $status[$category->term_id][MclSerialStatus::RUNNING];
+
+                foreach ( $category->mcl_tags_ongoing as &$letter ) {
+                    foreach ( $letter as &$tag ) {
+                        $tag->post_link = get_permalink( $tag );
+                    }
+                }
+            } else {
+                $category->mcl_tags_ongoing = array();
+            }
+            if ( array_key_exists( MclSerialStatus::COMPLETE, $status[$category->term_id] ) ) {
+                $category->mcl_tags_complete = $status[$category->term_id][MclSerialStatus::COMPLETE];
+            } else {
+                $category->mcl_tags_complete = array();
+            }
+            if ( array_key_exists( MclSerialStatus::ABANDONED, $status[$category->term_id] ) ) {
+                $category->mcl_tags_abandoned = $status[$category->term_id][MclSerialStatus::ABANDONED];
+            } else {
+                $category->mcl_tags_abandoned = array();
+            }
+
+            $category->mcl_tags_count_ongoing = self::count_tags_in_status( $category->mcl_tags_ongoing );
+            $category->mcl_tags_count_complete = self::count_tags_in_status( $category->mcl_tags_complete );
+            $category->mcl_tags_count_abandoned = self::count_tags_in_status( $category->mcl_tags_abandoned );
+            $category->mcl_tags_count = $category->mcl_tags_count_ongoing + $category->mcl_tags_count_complete + $category->mcl_tags_count_abandoned;
+
+            $data->tags_count_ongoing += $category->mcl_tags_count_ongoing;
+            $data->tags_count_complete += $category->mcl_tags_count_complete;
+            $data->tags_count_abandoned += $category->mcl_tags_count_abandoned;
+            $data->tags_count_total += $category->mcl_tags_count;
 
             if ( MclHelpers::is_monitored_serial_category( $category->term_id ) && $category->mcl_tags_count_ongoing > 0 ) {
-                $cat_serial_ongoing = true;
+                $data->cat_serial_ongoing = true;
             }
 
             if ( MclHelpers::is_monitored_serial_category( $category->term_id ) && $category->mcl_tags_count_complete > 0 ) {
-                $cat_serial_complete = true;
+                $data->cat_serial_complete = true;
             }
 
             if ( MclHelpers::is_monitored_serial_category( $category->term_id ) && $category->mcl_tags_count_abandoned > 0 ) {
-                $cat_serial_abandoned = true;
+                $data->cat_serial_abandoned = true;
             }
 
             if ( MclHelpers::is_monitored_non_serial_category( $category->term_id ) && $category->mcl_tags_count_ongoing > 0 ) {
-                $cat_non_serial = true;
+                $data->cat_non_serial = true;
+            }
+
+            // Hourly graph
+            if ( !array_key_exists( $category->term_id, $hourly_consumption ) ) {
+                $hourly_consumption[$category->term_id] = array();
+            }
+
+            // Add missing hours
+            for ( $i = 0; $i < 24; $i++ ) {
+                if ( !array_key_exists( $i, $hourly_consumption[$category->term_id] ) ) {
+                    $hourly_consumption[$category->term_id][$i] = 0;
+                }
+            }
+
+            // Sort hours
+            ksort( $hourly_consumption[$category->term_id] );
+
+            $category->mcl_hourly_data = $hourly_consumption[$category->term_id];
+
+            // Monthly graph
+            if ( !array_key_exists( $category->term_id, $monthly_consumption ) ) {
+                $monthly_consumption[$category->term_id] = array();
+            }
+
+            foreach ( $monthly_dates as $monthly_date ) {
+                if ( !array_key_exists( $monthly_date, $monthly_consumption[$category->term_id] ) ) {
+                    $monthly_consumption[$category->term_id][$monthly_date] = 0;
+                }
+            }
+
+            krsort( $monthly_consumption[$category->term_id] );
+
+            if ( MclSettings::get_statistics_monthly_count() != 0 ) {
+                $category->mcl_monthly_data = array_slice( $monthly_consumption[$category->term_id], 0, MclSettings::get_statistics_monthly_count() );
+            } else {
+                $category->mcl_monthly_data = $monthly_consumption[$category->term_id];
+            }
+
+            // Daily cgraph
+            if ( !array_key_exists( $category->term_id, $daily_consumption ) ) {
+                $daily_consumption[$category->term_id] = array();
+            }
+
+            foreach ( $daily_dates as $daily_date ) {
+                if ( !array_key_exists( $daily_date, $daily_consumption[$category->term_id] ) ) {
+                    $daily_consumption[$category->term_id][$daily_date] = 0;
+                }
+            }
+
+            ksort( $daily_consumption[$category->term_id] );
+
+            if ( MclSettings::get_statistics_daily_count() != 0 ) {
+                $category->mcl_daily_data = array_slice( $daily_consumption[$category->term_id], - MclSettings::get_statistics_daily_count(), MclSettings::get_statistics_daily_count() );
+                krsort( $category->mcl_daily_data );
+            } else {
+                $category->mcl_daily_data = $daily_consumption[$category->term_id];
+                krsort( $category->mcl_daily_data );
             }
         }
 
-        $data->consumption_total = $consumption_total;
-        $data->consumption_average = $consumption_average;
+        $data->average_consumption_development = self::get_average_consumption_development( $data, $daily_consumption );
 
-        $data->tags_count_ongoing = $tags_count_ongoing;
-        $data->tags_count_complete = $tags_count_complete;
-        $data->tags_count_abandoned = $tags_count_abandoned;
-        $data->tags_count_total = $tags_count_ongoing + $tags_count_complete + $tags_count_abandoned;
+        // Most consumed
+        uasort( $data->tags, function($a, $b) {
+            if ( $a->mcl_total == $b->mcl_total ) {
+                return 0;
+            }
+            return $a->mcl_total < $b->mcl_total ? 1 : -1;
+        } );
 
-        $data->cat_serial_ongoing = $cat_serial_ongoing;
-        $data->cat_serial_complete = $cat_serial_complete;
-        $data->cat_serial_abandoned = $cat_serial_abandoned;
-        $data->cat_non_serial = $cat_non_serial;
-
-        $data->most_consumed = self::get_most_consumed();
-
-        $data->average_consumption_development = self::get_average_consumption_development( $categories, $first_post_date->format( 'Y-m-d' ), $number_of_days );
+        // Get only the needed data
+        $data->most_consumed = array_slice( $data->tags, 0, MclSettings::get_statistics_most_consumed_count(), true );
 
         return $data;
     }
 
-    private static function get_tags_of_category( $category ) {
-        global $wpdb;
+    private static function count_tags_in_status( &$letters ) {
+        $i = 0;
 
-        $tags = $wpdb->get_results( "
-            Select
-                temp.tag_id,
-                temp.taxonomy,
-                temp.name,
-                temp.post_id,
-                temp.post_date,
-                temp.post_title,
-                IFNULL(mcl.status, 0) AS status
-            FROM
-		(
-                    SELECT
-                        terms2.term_id AS tag_id,
-                        t2.taxonomy AS taxonomy,
-                        terms2.name AS name,
-                        t1.term_id AS cat_id,
-                        p2.ID AS post_id,
-                        p2.post_date,
-                        p2.post_title
-                    FROM
-                        {$wpdb->prefix}posts AS p1
-                        LEFT JOIN {$wpdb->prefix}term_relationships AS r1 ON p1.ID = r1.object_ID
-                        LEFT JOIN {$wpdb->prefix}term_taxonomy AS t1 ON r1.term_taxonomy_id = t1.term_taxonomy_id
-                        LEFT JOIN {$wpdb->prefix}terms AS terms1 ON t1.term_id = terms1.term_id,
-                        {$wpdb->prefix}posts AS p2
-                        LEFT JOIN {$wpdb->prefix}term_relationships AS r2 ON p2.ID = r2.object_ID
-                        LEFT JOIN {$wpdb->prefix}term_taxonomy AS t2 ON r2.term_taxonomy_id = t2.term_taxonomy_id
-                        LEFT JOIN {$wpdb->prefix}terms AS terms2 ON t2.term_id = terms2.term_id
-                    WHERE
-                        t1.taxonomy = 'category'
-                        AND p1.post_status = 'publish'
-                        AND terms1.term_id = '{$category->term_id}'
-                        AND t2.taxonomy = 'post_tag'
-                        AND p2.post_status = 'publish'
-                        AND p1.ID = p2.ID
-                        AND p2.post_date = (
-                            SELECT
-                                MAX(dp1.post_date)
-                            FROM
-                                {$wpdb->prefix}posts AS dp1
-                                LEFT JOIN {$wpdb->prefix}term_relationships AS dr1 ON dp1.ID = dr1.object_ID
-                                LEFT JOIN {$wpdb->prefix}term_taxonomy AS dt1 ON dr1.term_taxonomy_id = dt1.term_taxonomy_id,
-                                {$wpdb->prefix}posts AS dp2
-                                LEFT JOIN {$wpdb->prefix}term_relationships AS dr2 ON dp2.ID = dr2.object_ID
-                                LEFT JOIN {$wpdb->prefix}term_taxonomy AS dt2 ON dr2.term_taxonomy_id = dt2.term_taxonomy_id
-                            WHERE
-                                dp1.ID = dp2.ID
-                                AND dt1.taxonomy = 'category'
-                                AND dp1.post_status = 'publish'
-                                AND dt2.taxonomy = 'post_tag'
-                                AND dp2.post_status = 'publish'
-                                AND dt1.term_id = t1.term_id
-                                AND dt2.term_id = t2.term_id)
-                    ORDER BY name
-                ) AS temp
-            LEFT JOIN {$wpdb->prefix}mcl_status AS mcl ON temp.tag_id = mcl.tag_id AND temp.cat_id = mcl.cat_id
-	" );
-
-        $tags_count_ongoing = 0;
-        $tags_count_complete = 0;
-        $tags_count_abandoned = 0;
-        $tags_ongoing = array();
-        $tags_complete = array();
-        $tags_abandoned = array();
-
-        foreach ( $tags as $tag ) {
-            // Comma in tags
-            $tag = MclCommaInTags::comma_tag_filter( $tag );
-            // Get tag link
-            $tag->tag_link = get_tag_link( $tag->tag_id );
-
-            // Get last post data, only of tag which are running
-            if ( $tag->status == MclSerialStatus::RUNNING ) {
-                $tag->post_link = get_permalink( $tag->post_id );
-            }
-
-            if ( $tag->status == MclSerialStatus::RUNNING ) {
-                $tags_count_ongoing++;
-
-                // Tags which start with a number get their own group #
-                if ( preg_match( '/^[a-z]/i', trim( $tag->name[0] ) ) ) {
-                    $tags_ongoing[strtoupper( $tag->name[0] )][] = $tag;
-                } else {
-                    $tags_ongoing['#'][] = $tag;
-                }
-            } else if ( $tag->status == MclSerialStatus::COMPLETE ) {
-                $tags_count_complete++;
-
-                // Tags which start with a number get their own group #
-                if ( preg_match( '/^[a-z]/i', trim( $tag->name[0] ) ) ) {
-                    $tags_complete[strtoupper( $tag->name[0] )][] = $tag;
-                } else {
-                    $tags_complete['#'][] = $tag;
-                }
-            } else {
-                $tags_count_abandoned++;
-
-                // Tags which start with a number get their own group #
-                if ( preg_match( '/^[a-z]/i', trim( $tag->name[0] ) ) ) {
-                    $tags_abandoned[strtoupper( $tag->name[0] )][] = $tag;
-                } else {
-                    $tags_abandoned['#'][] = $tag;
-                }
+        foreach ( $letters as &$letter ) {
+            foreach ( $letter as &$tag ) {
+                $i++;
             }
         }
 
-        // Sort tag arrays
-        $category->mcl_tags_count_ongoing = $tags_count_ongoing;
-        $category->mcl_tags_count_complete = $tags_count_complete;
-        $category->mcl_tags_count_abandoned = $tags_count_abandoned;
-        $category->mcl_tags_count = $tags_count_ongoing + $tags_count_complete + $tags_count_abandoned;
-
-        $category->mcl_tags_ongoing = $tags_ongoing;
-        $category->mcl_tags_complete = $tags_complete;
-        $category->mcl_tags_abandoned = $tags_abandoned;
-
-        return $category;
+        return $i;
     }
 
-    private static function get_mcl_number_count_of_category_sorted_by_day( $category_id, $first_date ) {
+    private static function get_average_consumption_development( &$data, &$daily_consumption ) {
         global $wpdb;
-
-        $stats = $wpdb->get_results( "
-            SELECT DATE_FORMAT(post_date, '%Y-%m-%d') AS date, SUM(meta_value) AS number
-            FROM {$wpdb->prefix}posts p
-            LEFT OUTER JOIN {$wpdb->prefix}term_relationships r ON r.object_id = p.ID
-            LEFT OUTER JOIN {$wpdb->prefix}postmeta m ON m.post_id = p.ID
-            WHERE post_status = 'publish'
-              AND post_type = 'post'
-              AND meta_key = 'mcl_number'
-              AND term_taxonomy_id = '{$category_id}'
-              AND post_date >= '{$first_date}'
-            GROUP BY DATE_FORMAT(post_date, '%Y-%m-%d')
-            ORDER BY date DESC
-	" );
-
-        return $stats;
-    }
-
-    private static function get_mcl_number_count_of_category_sorted_by_month( $category_id, $first_month ) {
-        global $wpdb;
-
-        $stats = $wpdb->get_results( "
-            SELECT DATE_FORMAT(post_date, '%Y-%m') AS date, SUM(meta_value) AS number
-            FROM {$wpdb->prefix}posts p
-            LEFT OUTER JOIN {$wpdb->prefix}term_relationships r ON r.object_id = p.ID
-            LEFT OUTER JOIN {$wpdb->prefix}postmeta m ON m.post_id = p.ID
-            WHERE post_status = 'publish'
-              AND post_type = 'post'
-              AND meta_key = 'mcl_number'
-              AND term_taxonomy_id = '{$category_id}'
-              AND post_date >= '{$first_month}'
-            GROUP BY DATE_FORMAT(post_date, '%Y-%m')
-            ORDER BY date DESC
-	" );
-
-        return $stats;
-    }
-
-    private static function get_total_mcl_mumber_count_of_category( $category_id ) {
-        global $wpdb;
-
-        $stats = $wpdb->get_results( "
-            SELECT SUM(meta_value) AS number
-            FROM {$wpdb->prefix}posts p
-            LEFT OUTER JOIN {$wpdb->prefix}term_relationships r ON r.object_id = p.ID
-            LEFT OUTER JOIN {$wpdb->prefix}postmeta m ON m.post_id = p.ID
-            WHERE post_status = 'publish'
-              AND post_type = 'post'
-              AND meta_key = 'mcl_number'
-              AND term_taxonomy_id = '{$category_id}'
-	" );
-
-        return $stats[0]->number;
-    }
-
-    private static function get_mcl_number_count_of_category_sorted_by_hour( $category_id ) {
-        global $wpdb;
-
-        $stats = $wpdb->get_results( "
-            SELECT a.hour AS hour,
-                   IFNULL(b.number, 0) number
-            FROM
-              (SELECT 0 AS hour
-               UNION ALL SELECT 1
-               UNION ALL SELECT 2
-               UNION ALL SELECT 3
-               UNION ALL SELECT 4
-               UNION ALL SELECT 5
-               UNION ALL SELECT 6
-               UNION ALL SELECT 7
-               UNION ALL SELECT 8
-               UNION ALL SELECT 9
-               UNION ALL SELECT 10
-               UNION ALL SELECT 11
-               UNION ALL SELECT 12
-               UNION ALL SELECT 13
-               UNION ALL SELECT 14
-               UNION ALL SELECT 15
-               UNION ALL SELECT 16
-               UNION ALL SELECT 17
-               UNION ALL SELECT 18
-               UNION ALL SELECT 19
-               UNION ALL SELECT 20
-               UNION ALL SELECT 21
-               UNION ALL SELECT 22
-               UNION ALL SELECT 23
-              ) a
-            LEFT JOIN
-              (SELECT HOUR(post_date) as hour, SUM(meta_value) AS number
-               FROM {$wpdb->prefix}posts p
-               LEFT OUTER JOIN {$wpdb->prefix}term_relationships r ON r.object_id = p.ID
-               LEFT OUTER JOIN {$wpdb->prefix}postmeta m ON m.post_id = p.ID
-               WHERE (post_status = 'publish'
-                 AND post_type = 'post'
-                 AND meta_key = 'mcl_number')
-                 AND term_taxonomy_id = '{$category_id}'
-               GROUP BY HOUR(post_date)
-              ) b ON b.hour = a.hour
-            ORDER BY hour
-	" );
-
-        return $stats;
-    }
-
-    private static function get_most_consumed() {
-        global $wpdb;
-
-        $stats = $wpdb->get_results( "
-            SELECT terms2.term_id AS tag_id,
-                   t2.taxonomy AS taxonomy,
-                   terms2.name AS name,
-                   SUM(m1.meta_value) AS count,
-                   GROUP_CONCAT(DISTINCT r1.term_taxonomy_id
-                                ORDER BY r1.term_taxonomy_id) AS cats
-            FROM {$wpdb->prefix}posts p1
-            LEFT OUTER JOIN {$wpdb->prefix}term_relationships AS r1 ON p1.ID = r1.object_id
-            LEFT OUTER JOIN {$wpdb->prefix}postmeta AS m1 ON p1.ID = m1.post_id,
-                 {$wpdb->prefix}posts AS p2
-            LEFT JOIN {$wpdb->prefix}term_relationships AS r2 ON p2.ID = r2.object_ID
-            LEFT JOIN {$wpdb->prefix}term_taxonomy AS t2 ON r2.term_taxonomy_id = t2.term_taxonomy_id
-            LEFT JOIN {$wpdb->prefix}terms AS terms2 ON t2.term_id = terms2.term_id
-            WHERE p1.post_status = 'publish'
-              AND p1.post_type = 'post'
-              AND m1.meta_key = 'mcl_number'
-              AND r1.term_taxonomy_id IN (" . MclSettings::get_monitored_categories_serials() . ")
-              AND t2.taxonomy = 'post_tag'
-              AND p2.post_status = 'publish'
-              AND p1.ID = p2.ID
-            GROUP BY terms2.name
-            ORDER BY COUNT DESC
-            LIMIT " . MclSettings::get_statistics_most_consumed_count() . "
-	" );
-
-        foreach ( $stats as $tag ) {
-            // Comma in tags
-            $tag = MclCommaInTags::comma_tag_filter( $tag );
-            // Get tag link
-            $tag->tag_link = get_tag_link( $tag->tag_id );
-        }
-
-        return $stats;
-    }
-
-    private static function get_average_consumption_development( $categories, $first_date, $number_of_days ) {
-        global $wpdb;
-
-        // Dates array
-        $all_dates = array();
-        for ( $i = 0; $i < $number_of_days; $i++ ) {
-            $day = date( 'Y-m-d', strtotime( "-" . $i . " day", strtotime( date( 'Y-m-d' ) ) ) );
-            array_push( $all_dates, $day );
-        }
-        $all_dates = array_reverse( $all_dates );
 
         // Data array
-        $data = array();
+        $acd = array();
 
         // Legend
         $legend_array = array();
         $legend_array[] = "Date";
-        foreach ( $categories as $wp_category ) {
-            $legend_array[] = $wp_category->name;
+        foreach ( $data->categories as &$category ) {
+            $legend_array[] = $category->name;
         }
         $legend_array[] = __( 'Total', 'media-consumption-log' );
-        $data[] = $legend_array;
+        $acd[] = $legend_array;
 
         // Add dates
-        for ( $i = 0; $i < count( $all_dates ); $i++ ) {
+        foreach ( reset( $daily_consumption ) as $key => $value ) {
             $dates_array = array();
-            $date = DateTime::createFromFormat( 'Y-m-d', $all_dates[$i] );
+            $date = DateTime::createFromFormat( 'Y-m-d', $key );
             $dates_array[] = $date->format( MclSettings::get_statistics_daily_date_format() );
-            $data[] = $dates_array;
+            $acd[] = $dates_array;
         }
 
         // Sum array
         $sum = array();
 
-        for ( $i = 0; $i < count( $all_dates ); $i++ ) {
+        for ( $i = 0; $i < $data->number_of_days; $i++ ) {
             $sum[] = 0;
         }
 
-        foreach ( $categories as $wp_category ) {
-            $db_data = $wpdb->get_results( "
-                SELECT DATE_FORMAT(post_date, '%Y-%m-%d') AS date, SUM(meta_value) AS number
-                FROM {$wpdb->prefix}posts p
-                LEFT OUTER JOIN {$wpdb->prefix}term_relationships r ON r.object_id = p.ID
-                LEFT OUTER JOIN {$wpdb->prefix}postmeta m ON m.post_id = p.ID
-                WHERE post_status = 'publish'
-                  AND post_type = 'post'
-                  AND meta_key = 'mcl_number'
-                  AND post_date >= '{$first_date}'
-                  AND term_taxonomy_id = '{$wp_category->term_id}'
-                GROUP BY DATE_FORMAT(post_date, '%Y-%m-%d')
-                ORDER BY date DESC
-            " );
-
+        foreach ( $data->categories as &$category ) {
             $cat_sum = 0;
 
-            for ( $i = 0; $i < count( $all_dates ); $i++ ) {
-                $value = null;
+            $i = 0;
 
-                foreach ( $db_data as $db_day ) {
-                    if ( $db_day->date == $all_dates[$i] ) {
-                        $value = $db_day;
-                        break;
-                    }
-                }
-
-                if ( $value == null ) {
-                    $value = new stdClass();
-                    $value->date = $all_dates[$i];
-                    $value->number = 0;
-                }
-
-                $cat_sum += $value->number;
-
+            foreach ( $daily_consumption[$category->term_id] as &$day ) {
+                $cat_sum += $day;
                 $sum[$i] += $cat_sum;
+                $acd[$i + 1][] = number_format( $cat_sum / ($i + 1), 2 );
 
-                $data[$i + 1][] = number_format( $cat_sum / ($i + 1), 2 );
+                $i++;
             }
         }
 
         for ( $i = 0; $i < count( $sum ); $i++ ) {
-            $data[$i + 1][] = number_format( $sum[$i] / ($i + 1), 2 );
+            $acd[$i + 1][] = number_format( $sum[$i] / ($i + 1), 2 );
         }
 
-        return $data;
+        return $acd;
     }
 
 }

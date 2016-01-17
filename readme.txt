@@ -2,9 +2,9 @@
 Contributors: hurik
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=W3KL56CXEGRTN
 Tags: media consumption log, track, tv shows, movies, books, comics, games, serials, media
-Requires at least: 3.8
+Requires at least: 4.4
 Tested up to: 4.4
-Stable tag: 1.7.1
+Stable tag: 2.0.0
 License: GPLv2 or later
 
 This plugin helps you to keep track of the tv shows, movies, books, comics, games and other things you are consuming.
@@ -18,7 +18,7 @@ This plugin helps you to keep track of the tv shows, movies, books, comics, game
 
 There are two kind of tracked categories:
 
-* **Serials** are for tv shows and other things which have more than one part.
+* **Serials** are for tv shows, mangas and other things which have more than one part.
 * **Non serials** are for games or books which have only one part.
 
 Different serials and non serials are separated by the tag.
@@ -32,12 +32,14 @@ To create a status page make a new site and add the shortcode "[mcl]" to it.
 Contains the following statistics:
 
 * Daily consumption
-* Monthly consumption
 * Hourly consumption
+* Monthly consumption
 * Total consumption
 * Average consumption
+* Average consumption development
 * Consumption amount
 * Most consumed
+* Milestones
 
 To create a statistics page make a new site and add the shortcode "[mcl-stats]" to it.
 
@@ -45,10 +47,10 @@ To create a statistics page make a new site and add the shortcode "[mcl-stats]" 
 In Quick post you can easily create a new post for a running serial. Check the screenshots for example.
 
 = Serial Status =
-Here you can set a serial to complete or abandoned. Complete and abandoned serials will not show up in Quick post and also will be separated on the status page.
+Here you can change the status of a serial to running, complete or abandoned. Complete and abandoned serials will not show up in Quick post and also will be separated on the status page.
 
 = Forgotten =
-Shows serials which haven't got a new post in the last 91 days (The number of days can be changed in the settings).
+Shows running serials which haven't got a new post in the last 91 days (The number of days can be changed in the settings).
 
 = Settings =
 Here you can change the options of the plugin. You also can rebuild the data and see if there is a post without mcl number in the monitored categories.
@@ -123,6 +125,18 @@ No questions at the moment.
 
 
 == Changelog ==
+
+= 2.0.0 =
+* Improved MclData! Query count and time highly reduced!
+* Added Milestones
+* Status, Quick Post and Forgotten now showing post with biggest number instead of last post
+* A lot of other improvements in the background
+
+My blog has 6153 post with 513 tags, in 10 monitored categories. 7 categories are for serials with 428 tags and 3 categories are for non serials with 106 tags (428 + 106 = 534 > 513, because some tags are used in more than one category!).
+
+Statistics of the improvement:
+* **Version 1.7.1:** 1021 Queries, 4,323 seconds, 30,22 MB memory, 33,16 MB peak memory
+* **Version 2.0.0:** 15 Queries, 2,337 seconds, 23,67 MB memory, 43,19 MB peak memory
 
 = 1.7.1 =
 * Added option for Average consumption development

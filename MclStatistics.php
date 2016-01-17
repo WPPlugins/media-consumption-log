@@ -1,7 +1,7 @@
 <?php
 
 /*
-  Copyright (C) 2014-2015 Andreas Giemza <andreas@giemza.net>
+  Copyright (C) 2014-2016 Andreas Giemza <andreas@giemza.net>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -33,32 +33,14 @@ class MclStatistics {
         }
 
         // Daily graph
-        // Daily dates array
-        $dates_daily = array();
-
-        if ( MclSettings::get_statistics_daily_count() != 0 ) {
-            for ( $i = 0; $i < MclSettings::get_statistics_daily_count(); $i++ ) {
-                $day = date( 'Y-m-d', strtotime( "-" . $i . " day", strtotime( date( 'Y-m-d' ) ) ) );
-                array_push( $dates_daily, $day );
-            }
-        } else {
-            $date_current = new DateTime( date( 'Y-m-d' ) );
-            $number_of_days = $date_current->diff( $data->first_post_date )->format( "%a" ) + 1;
-
-            for ( $i = 0; $i < $number_of_days; $i++ ) {
-                $day = date( 'Y-m-d', strtotime( "-" . $i . " day", strtotime( date( 'Y-m-d' ) ) ) );
-                array_push( $dates_daily, $day );
-            }
-        }
-
         // Daily data array
         $daily_data = array();
 
-        for ( $i = 0; $i < count( $dates_daily ) + 1; $i++ ) {
+        for ( $i = 0; $i < count( reset( $data->categories )->mcl_daily_data ) + 1; $i++ ) {
             $daily_data[] = array();
         }
 
-        // Daily array header
+        // Monthly array header
         $daily_data[0][] = "Date";
 
         foreach ( $data->categories as $category ) {
@@ -68,61 +50,47 @@ class MclStatistics {
         $daily_data[0][] = __( 'Total', 'media-consumption-log' );
         $daily_data[0][] = "ROLE_ANNOTATION";
 
-        // Daily array data
-        for ( $i = 0; $i < count( $dates_daily ); $i++ ) {
-            $date = DateTime::createFromFormat( 'Y-m-d', $dates_daily[$i] );
+        $first = true;
 
-            $daily_data[$i + 1][] = $date->format( MclSettings::get_statistics_daily_date_format() );
+        foreach ( $data->categories as $category ) {
+            $c = 1;
 
-            $total = 0;
+            if ( $first ) {
+                foreach ( $category->mcl_daily_data as $key => $value ) {
+                    $date = DateTime::createFromFormat( 'Y-m-d', $key );
 
-            foreach ( $data->categories as $category ) {
-                $count = 0;
+                    $daily_data[$c][] = $date->format( MclSettings::get_statistics_daily_date_format() );
+                    $daily_data[$c][] = intval( $value );
 
-                foreach ( $category->mcl_daily_data as $cat_count ) {
-                    if ( $dates_daily[$i] == $cat_count->date ) {
-                        $count = $cat_count->number;
-                        break;
-                    }
+                    $c++;
                 }
 
-                $total += $count;
+                $first = false;
+            } else {
+                foreach ( $category->mcl_daily_data as $value ) {
+                    $daily_data[$c][] = intval( $value );
 
-                $daily_data[$i + 1][] = $count;
+                    $c++;
+                }
+            }
+        }
+
+        for ( $i = 1; $i < count( $daily_data ); $i++ ) {
+            $total = 0;
+
+            for ( $j = 1; $j < count( $daily_data[0] ) - 2; $j++ ) {
+                $total += $daily_data[$i][$j];
             }
 
-            $daily_data[$i + 1][] = $total;
-            $daily_data[$i + 1][] = $total;
+            $daily_data[$i][] = $total;
+            $daily_data[$i][] = $total;
         }
 
         // Monthly graph
-        // Monthly dates array
-        $dates_monthly = array();
-
-        if ( MclSettings::get_statistics_monthly_count() != 0 ) {
-            for ( $i = 0; $i < MclSettings::get_statistics_monthly_count(); $i++ ) {
-                $month = date( 'Y-m', strtotime( "-" . $i . " month", strtotime( date( 'Y-m' ) ) ) );
-                array_push( $dates_monthly, $month );
-            }
-        } else {
-            $i = 0;
-
-            while ( true ) {
-                $month = date( 'Y-m', strtotime( "-" . $i . " month", strtotime( date( 'Y-m' ) ) ) );
-                array_push( $dates_monthly, $month );
-
-                $i++;
-
-                if ( $month == $data->first_post_date->format( 'Y-m' ) ) {
-                    break;
-                }
-            }
-        }
-
         // Monthly data array
         $monthly_data = array();
 
-        for ( $i = 0; $i < count( $dates_monthly ) + 1; $i++ ) {
+        for ( $i = 0; $i < count( reset( $data->categories )->mcl_monthly_data ) + 1; $i++ ) {
             $monthly_data[] = array();
         }
 
@@ -136,30 +104,40 @@ class MclStatistics {
         $monthly_data[0][] = __( 'Total', 'media-consumption-log' );
         $monthly_data[0][] = "ROLE_ANNOTATION";
 
-        for ( $i = 0; $i < count( $dates_monthly ); $i++ ) {
-            $date = DateTime::createFromFormat( 'Y-m-d', $dates_monthly[$i] . "-01" );
+        $first = true;
 
-            $monthly_data[$i + 1][] = $date->format( MclSettings::get_statistics_monthly_date_format() );
+        foreach ( $data->categories as $category ) {
+            $c = 1;
 
-            $total = 0;
+            if ( $first ) {
+                foreach ( $category->mcl_monthly_data as $key => $value ) {
+                    $date = DateTime::createFromFormat( 'Y-m-d', $key . "-01" );
 
-            foreach ( $data->categories as $category ) {
-                $count = 0;
+                    $monthly_data[$c][] = $date->format( MclSettings::get_statistics_monthly_date_format() );
+                    $monthly_data[$c][] = intval( $value );
 
-                foreach ( $category->mcl_monthly_data as $cat_count ) {
-                    if ( $dates_monthly[$i] == $cat_count->date ) {
-                        $count = $cat_count->number;
-                        break;
-                    }
+                    $c++;
                 }
 
-                $total += $count;
+                $first = false;
+            } else {
+                foreach ( $category->mcl_monthly_data as $value ) {
+                    $monthly_data[$c][] = intval( $value );
 
-                $monthly_data[$i + 1][] = $count;
+                    $c++;
+                }
+            }
+        }
+
+        for ( $i = 1; $i < count( $monthly_data ); $i++ ) {
+            $total = 0;
+
+            for ( $j = 1; $j < count( $monthly_data[0] ) - 2; $j++ ) {
+                $total += $monthly_data[$i][$j];
             }
 
-            $monthly_data[$i + 1][] = $total;
-            $monthly_data[$i + 1][] = $total;
+            $monthly_data[$i][] = $total;
+            $monthly_data[$i][] = $total;
         }
 
         // Hourly graph
@@ -182,7 +160,7 @@ class MclStatistics {
             $total = 0;
 
             foreach ( $data->categories as $category ) {
-                $count = $category->mcl_hourly_data[$i]->number;
+                $count = $category->mcl_hourly_data[$i];
                 $total += $count;
                 $hourly_data[$i + 1][] = $count;
             }
@@ -215,6 +193,7 @@ class MclStatistics {
                 . "\n    <li><a href=\"#average-consumption-development-chart\">" . __( 'Average consumption development', 'media-consumption-log' ) . "</a></li>"
                 . "\n    <li><a href=\"#consumption-count\">" . __( 'Consumption amount', 'media-consumption-log' ) . "</a></li>"
                 . "\n    <li><a href=\"#most-consumed\">" . __( 'Most consumed', 'media-consumption-log' ) . "</a></li>"
+                . "\n    <li><a href=\"#milestones\">" . __( 'Milestones', 'media-consumption-log' ) . "</a></li>"
                 . "\n   </ul>"
                 . "\n</div>";
 
@@ -247,12 +226,15 @@ class MclStatistics {
                 . "\n  </thead>"
                 . "\n  <tbody>";
 
+        $sum = 0;
+
         foreach ( $data->categories as $category ) {
             $unit = MclSettings::get_unit_of_category( $category );
+            $sum += $data->total_consumption[$category->term_id];
 
             $html .= "\n    <tr>"
                     . "\n      <td>{$category->name}</td>"
-                    . "\n      <td nowrap>{$category->mcl_consumption_total}</td>"
+                    . "\n      <td nowrap>{$data->total_consumption[$category->term_id]}</td>"
                     . "\n      <td nowrap>{$unit}</td>"
                     . "\n    </tr>";
         }
@@ -264,7 +246,7 @@ class MclStatistics {
                 . "\n  <tfoot>"
                 . "\n  <tr>"
                 . "\n      <th>" . __( 'Total', 'media-consumption-log' ) . "</th>"
-                . "\n      <th nowrap>{$data->consumption_total}</th>"
+                . "\n      <th nowrap>{$sum}</th>"
                 . "\n      <th></th>"
                 . "\n    </tr>"
                 . "\n  </tfoot>"
@@ -288,12 +270,15 @@ class MclStatistics {
                 . "\n  </thead>"
                 . "\n  <tbody>";
 
+        $sum = 0;
+
         foreach ( $data->categories as $category ) {
             $unit = MclSettings::get_unit_of_category( $category );
+            $sum += $data->total_consumption[$category->term_id];
 
             $html .= "\n    <tr>"
                     . "\n      <td>{$category->name}</td>"
-                    . "\n      <td nowrap>" . number_format( $category->mcl_consumption_average, 2 ) . "</td>"
+                    . "\n      <td nowrap>" . number_format( ($data->total_consumption[$category->term_id] / $data->number_of_days ), 2 ) . "</td>"
                     . "\n      <td nowrap>{$unit}</td>"
                     . "\n    </tr>";
         }
@@ -305,7 +290,7 @@ class MclStatistics {
                 . "\n  <tfoot>"
                 . "\n    <tr>"
                 . "\n      <th>" . __( 'Total', 'media-consumption-log' ) . "</th>"
-                . "\n      <th nowrap>" . number_format( $data->consumption_average, 2 ) . "</th>"
+                . "\n      <th nowrap>" . number_format( ($sum / $data->number_of_days ), 2 ) . "</th>"
                 . "\n      <th></th>"
                 . "\n    </tr>"
                 . "\n  </tfoot>"
@@ -338,10 +323,6 @@ class MclStatistics {
                 . "\n  <tbody>";
 
         foreach ( $data->categories as $category ) {
-            if ( $category->mcl_tags_count == 0 ) {
-                continue;
-            }
-
             if ( MclHelpers::is_monitored_non_serial_category( $category->term_id ) ) {
                 $html .= "\n    <tr>"
                         . "\n      <td nowrap colspan=\"4\">{$category->name}</td>"
@@ -398,21 +379,19 @@ class MclStatistics {
                 . "\n  <tbody>";
 
         foreach ( $data->most_consumed as $tag ) {
-            $href_tag_title = htmlspecialchars( htmlspecialchars_decode( $tag->name ) );
-
-            $cats = explode( ",", $tag->cats );
+            $href_tag_title = htmlspecialchars( htmlspecialchars_decode( $data->tags[$tag->tag_term_id]->tag_name ) );
 
             $units = array();
 
-            foreach ( $cats as $cat ) {
+            foreach ( $tag->cats as $cat ) {
                 $units[] = MclSettings::get_unit_of_category( get_category( $cat ) );
             }
 
             $categories = MclHelpers::build_list_from_array( $units );
 
             $html .= "\n    <tr>"
-                    . "\n      <td><a href=\"{$tag->tag_link}\" title=\"{$href_tag_title}\">{$tag->name}</a></td>"
-                    . "\n      <td nowrap>{$tag->count}</td>"
+                    . "\n      <td><a href=\"{$tag->tag_link}\" title=\"{$href_tag_title}\">{$data->tags[$tag->tag_term_id]->tag_name}</a></td>"
+                    . "\n      <td nowrap>{$tag->mcl_total}</td>"
                     . "\n      <td nowrap>{$categories}</td>"
                     . "\n    </tr>";
         }
@@ -420,6 +399,45 @@ class MclStatistics {
         $html .= "\n  </tbody>"
                 . "\n</table>"
                 . "\n<p>{$since_most_consumed_string}</p>";
+
+        $html .= "\n\n<h4 id=\"milestones\">" . __( 'Milestones', 'media-consumption-log' ) . "</h4><hr />"
+                . "\n<table class=\"mcl_table\">"
+                . "\n  <colgroup>"
+                . "\n    <col width=\"1%\">"
+                . "\n    <col width=\"98%\">"
+                . "\n    <col width=\"1%\">"
+                . "\n  </colgroup>"
+                . "\n  <thead>"
+                . "\n    <tr>"
+                . "\n      <th nowrap>" . __( 'Milestone', 'media-consumption-log' ) . "</th>"
+                . "\n      <th nowrap>" . __( 'Post', 'media-consumption-log' ) . "</th>"
+                . "\n      <th nowrap>" . __( 'Date', 'media-consumption-log' ) . "</th>"
+                . "\n    </tr>"
+                . "\n  </thead>"
+                . "\n  <tbody>";
+
+        foreach ( $data->milestones as $milestone ) {
+            $current_date = new DateTime();
+            $current_date->setTime( 0, 0, 0 );
+            $milestone_date = new DateTime( $milestone->post_date );
+            $milestone_date->setTime( 0, 0, 0 );
+            $interval = $milestone_date->diff( $current_date );
+            $interval_days = $interval->format( '%a' );
+            $current_milestone = $milestone->milestone;
+
+            if ( $current_milestone == 0 ) {
+                $current_milestone = 1;
+            }
+
+            $html .= "\n    <tr>"
+                    . "\n      <td nowrap>{$current_milestone}</td>"
+                    . "\n      <td><a href=\"{$milestone->post_link}\">{$milestone->post_title}</a>" . "</td>"
+                    . "\n      <td nowrap>" . $milestone_date->format( MclSettings::get_statistics_daily_date_format() ) . " ({$interval_days} " . __( 'days ago', 'media-consumption-log' ) . ")</td>"
+                    . "\n    </tr>";
+        }
+
+        $html .= "\n  </tbody>"
+                . "\n</table>";
 
         return $html;
     }
