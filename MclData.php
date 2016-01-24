@@ -36,9 +36,6 @@ class MclData {
     public static function get_data_up_to_date() {
         $data = self::get_data();
 
-        // Set the default timezone
-        date_default_timezone_set( get_option( 'timezone_string' ) );
-
         // Check if mcl_data is up to date
         if ( $data->creation_date != date( 'Y-m-d' ) ) {
             return self::update_data();
@@ -63,9 +60,6 @@ class MclData {
     public static function build_data() {
         global $wpdb;
 
-        // Set the default timezone
-        date_default_timezone_set( get_option( 'timezone_string' ) );
-
         // Create the data field
         $data = new stdClass;
 
@@ -74,6 +68,14 @@ class MclData {
 
         // Save the creation date of data for get_data_up_to_date()
         $data->creation_date = date( 'Y-m-d' );
+
+        // Get the categories
+        $data->categories = MclSettings::get_all_monitored_categories();
+
+        $data->cat_serial_ongoing = false;
+        $data->cat_serial_complete = false;
+        $data->cat_serial_abandoned = false;
+        $data->cat_non_serial = false;
 
         // Get all posts with category, tag, mcl_number and tag status
         $posts = $wpdb->get_results( "
@@ -107,14 +109,15 @@ class MclData {
                                                              AND posts_with_data.cat_id = mcl_status.cat_id
         " );
 
+        if ( empty( $posts ) ) {
+            return $data;
+        }
+
         // Get first post date (with mcl number)
         $data->first_post_date = new DateTime( (new DateTime( $posts[0]->post_date ) )->format( 'Y-m-d' ) );
 
         // Get the number of days since first post
         $data->number_of_days = (new DateTime( date( 'Y-m-d' ) ) )->diff( $data->first_post_date )->format( "%a" ) + 1;
-
-        // Get the categories
-        $data->categories = MclSettings::get_all_monitored_categories();
 
         // mcl_number count of categories
         $data->total_consumption = array();
@@ -130,7 +133,15 @@ class MclData {
 
         // Variables for milestones
         $current_mcl_count = 0;
+        $current_post_count = 0;
         $milestone = 0;
+        $milestone_post = 0;
+        $milestone_year_int = 1;
+        $milestone_year = new DateTime( $posts[0]->post_date );
+        $milestone_year->modify( "+1 years" );
+        $milstone_mcl_indicator = "";
+        $milstone_date_indicator = "";
+        $milstone_post_indicator = "";
 
         foreach ( $posts as &$post ) {
             // Count mcl_number of categories
@@ -197,13 +208,61 @@ class MclData {
 
             // Get milestones
             $current_mcl_count += $post->post_mcl;
+            $current_post_count++;
+            $post_datetime = new DateTime( $post->post_date );
+
+            $milstone_mcl_indicator = "";
+            $milstone_date_indicator = "";
+            $milstone_post_indicator = "";
 
             if ( $milestone <= $current_mcl_count ) {
-                $post->milestone = $milestone;
-                $post->post_link = get_permalink( $post );
+                $milstone_mcl_indicator = ($milestone == 0 ? 1 : $milestone);
                 $milestone += 2500;
+            }
 
-                $data->milestones[] = $post;
+            if ( $post_datetime >= $milestone_year ) {
+                $milstone_date_indicator = $milestone_year_int . " " . ($milestone_year_int == 1 ? __( 'year', 'media-consumption-log' ) : __( 'years', 'media-consumption-log' ));
+                $milestone_year_int++;
+                $milestone_year->modify( "+1 years" );
+            }
+
+            if ( $milestone_post <= $current_post_count ) {
+                $milstone_post_indicator = ($milestone_post == 0 ? 1 : $milestone_post) . " " . ($milestone_post == 0 ? __( 'post', 'media-consumption-log' ) : __( 'posts', 'media-consumption-log' ));
+                $milestone_post += 2500;
+            }
+
+            if ( !empty( $milstone_mcl_indicator ) || !empty( $milstone_date_indicator ) || !empty( $milstone_post_indicator ) ) {
+                $test = new stdClass();
+                $test->post_date = $post->post_date;
+                $test->post_title = $post->post_title;
+                $test->post_link = get_permalink( $post );
+                $test->milestone = "";
+
+                if ( !empty( $milstone_mcl_indicator ) ) {
+                    $test->milestone .= $milstone_mcl_indicator;
+                }
+
+                if ( !empty( $milstone_date_indicator ) ) {
+                    if ( !empty( $milstone_mcl_indicator ) ) {
+                        $test->milestone .= "<br />";
+                    }
+
+                    $test->milestone .= $milstone_date_indicator;
+                }
+
+                if ( !empty( $milstone_post_indicator ) ) {
+                    if ( !empty( $milstone_mcl_indicator ) || !empty( $milstone_date_indicator ) ) {
+                        $test->milestone .= "<br />";
+                    }
+
+                    $test->milestone .= $milstone_post_indicator;
+                }
+
+                if ( empty( $milstone_mcl_indicator ) && (!empty( $milstone_date_indicator ) || !empty( $milstone_post_indicator ) ) ) {
+                    $test->milestone .= "<br />(" . $current_mcl_count . ")";
+                }
+
+                $data->milestones[] = $test;
             }
 
             // Build graph data
@@ -240,8 +299,9 @@ class MclData {
         // Process data
         // Get link of the tags and replace "--" with ", "
         foreach ( $data->tags as &$tag ) {
-            $tag->tag_name = MclCommaInTags::replace( $tag->tag_name );
+            $small_tag = new stdClass();
 
+            // To get link without query
             $temp_tag = new stdClass();
             $temp_tag->term_id = $tag->tag_term_id;
             $temp_tag->name = $tag->tag_name;
@@ -252,7 +312,14 @@ class MclData {
             $temp_tag->description = $tag->tag_description;
             $temp_tag->parent = $tag->tag_parent;
             $temp_tag->count = $tag->tag_count;
-            $tag->tag_link = get_tag_link( $temp_tag );
+
+            $small_tag->tag_term_id = $tag->tag_term_id;
+            $small_tag->tag_name = MclCommaInTags::replace( $tag->tag_name );
+            $small_tag->tag_link = get_tag_link( $temp_tag );
+            $small_tag->cats = $tag->cats;
+            $small_tag->mcl_total = $tag->mcl_total;
+
+            $tag = $small_tag;
         }
 
         // Sort status array
@@ -274,10 +341,6 @@ class MclData {
         $data->tags_count_complete = 0;
         $data->tags_count_abandoned = 0;
         $data->tags_count_total = 0;
-        $data->cat_serial_ongoing = false;
-        $data->cat_serial_complete = false;
-        $data->cat_serial_abandoned = false;
-        $data->cat_non_serial = false;
 
         // Graphs variables
         if ( MclSettings::get_statistics_monthly_count() != 0 ) {
@@ -321,12 +384,24 @@ class MclData {
         }
 
         foreach ( $data->categories as &$category ) {
+            $small_category = new stdClass();
+            $small_category->term_id = $category->term_id;
+            $small_category->name = $category->name;
+            $small_category->slug = $category->slug;
+            $category = $small_category;
+
             if ( array_key_exists( MclSerialStatus::RUNNING, $status[$category->term_id] ) ) {
                 $category->mcl_tags_ongoing = $status[$category->term_id][MclSerialStatus::RUNNING];
 
                 foreach ( $category->mcl_tags_ongoing as &$letter ) {
-                    foreach ( $letter as &$tag ) {
-                        $tag->post_link = get_permalink( $tag );
+                    foreach ( $letter as &$tag_letter ) {
+                        $small_tag_letter = new stdClass();
+                        $small_tag_letter->tag_term_id = $tag_letter->tag_term_id;
+                        $small_tag_letter->post_title = $tag_letter->post_title;
+                        $small_tag_letter->post_date = $tag_letter->post_date;
+                        $small_tag_letter->post_link = get_permalink( $tag_letter );
+
+                        $tag_letter = $small_tag_letter;
                     }
                 }
             } else {

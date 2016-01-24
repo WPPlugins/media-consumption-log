@@ -23,12 +23,9 @@ add_shortcode( 'mcl-stats', array( 'MclStatistics', 'build_statistics' ) );
 class MclStatistics {
 
     static function build_statistics() {
-        // Set the default timezone
-        date_default_timezone_set( get_option( 'timezone_string' ) );
-
         $data = MclData::get_data_up_to_date();
 
-        if ( !$data->cat_serial_ongoing && !$data->cat_serial_complete && !$data->cat_serial_abandoned && !$data->cat_non_serial ) {
+        if ( !$data->cat_serial_ongoing && !$data->cat_serial_complete && !$data->cat_serial_abandoned ) {
             return "<p><strong>" . __( 'Nothing here yet!', 'media-consumption-log' ) . "</strong></p>";
         }
 
@@ -425,14 +422,10 @@ class MclStatistics {
             $interval_days = $interval->format( '%a' );
             $current_milestone = $milestone->milestone;
 
-            if ( $current_milestone == 0 ) {
-                $current_milestone = 1;
-            }
-
             $html .= "\n    <tr>"
                     . "\n      <td nowrap>{$current_milestone}</td>"
                     . "\n      <td><a href=\"{$milestone->post_link}\">{$milestone->post_title}</a>" . "</td>"
-                    . "\n      <td nowrap>" . $milestone_date->format( MclSettings::get_statistics_daily_date_format() ) . " ({$interval_days} " . __( 'days ago', 'media-consumption-log' ) . ")</td>"
+                    . "\n      <td nowrap>" . $milestone_date->format( MclSettings::get_statistics_daily_date_format() ) . "<br />({$interval_days} " . __( 'days ago', 'media-consumption-log' ) . ")</td>"
                     . "\n    </tr>";
         }
 

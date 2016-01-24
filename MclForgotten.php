@@ -25,11 +25,19 @@ class MclForgotten {
             wp_die( __( 'You do not have sufficient permissions to access this page.', 'media-consumption-log' ) );
         }
 
-        // Set the default timezone
-        date_default_timezone_set( get_option( 'timezone_string' ) );
-
         // Get the data
         $data = MclData::get_data_up_to_date();
+
+        if ( !$data->cat_serial_ongoing && !$data->cat_serial_complete && !$data->cat_serial_abandoned ) {
+            ?>
+            <div class="wrap">
+                <h2>Media Consumption Log - <?php _e( 'Quick Post', 'media-consumption-log' ); ?></h2>
+
+                <p><strong><?php _e( 'Nothing here yet!', 'media-consumption-log' ); ?></strong></p>
+            </div>
+            <?php
+            return;
+        }
 
         $empty = true;
 
