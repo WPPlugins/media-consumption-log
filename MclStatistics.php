@@ -243,8 +243,7 @@ class MclStatistics {
                     . "\n    </tr>";
         }
 
-        $since_total_string = str_replace( '%DATE%', $data->first_post_date->format( MclSettings::get_statistics_daily_date_format() ), __( 'Total comsumption, since the first post on the %DATE% (%DAYS% days).', 'media-consumption-log' ) );
-        $since_total_string = str_replace( '%DAYS%', $data->number_of_days, $since_total_string );
+        $since_string = sprintf( __( 'Total comsumption, since the first post on the %s (%s).', 'media-consumption-log' ), $data->first_post_date->format( MclSettings::get_statistics_daily_date_format() ), sprintf( _n( '%s day', '%s days', $data->number_of_days, 'media-consumption-log' ), $data->number_of_days ) );
 
         $html .= "\n  </tbody>"
                 . "\n  <tfoot>"
@@ -255,7 +254,7 @@ class MclStatistics {
                 . "\n    </tr>"
                 . "\n  </tfoot>"
                 . "\n</table>"
-                . "\n<p>{$since_total_string}</p>";
+                . "\n<p>{$since_string}</p>";
 
         // Average Consumption
         $html .= "\n\n<h4 id=\"average-consumption\">" . __( 'Average consumption', 'media-consumption-log' ) . "</h4><hr />"
@@ -294,8 +293,7 @@ class MclStatistics {
                     . "\n    </tr>";
         }
 
-        $since_string = str_replace( '%DATE%', $data->first_post_date->format( MclSettings::get_statistics_daily_date_format() ), __( 'Average a day, since the first post on the %DATE% (%DAYS% days).', 'media-consumption-log' ) );
-        $since_string = str_replace( '%DAYS%', $data->number_of_days, $since_string );
+        $since_string = sprintf( __( 'Average a day, since the first post on the %s (%s).', 'media-consumption-log' ), $data->first_post_date->format( MclSettings::get_statistics_daily_date_format() ), sprintf( _n( '%s day', '%s days', $data->number_of_days, 'media-consumption-log' ), $data->number_of_days ) );
 
         $html .= "\n  </tbody>"
                 . "\n  <tfoot>"
@@ -309,8 +307,12 @@ class MclStatistics {
                 . "\n<p>{$since_string}</p>";
 
         // Average consumption development
-        $html .= "\n\n<h4 id=\"average-consumption-development-chart\">" . __( 'Average consumption development', 'media-consumption-log' ) . "</h4><hr />"
-                . "\n<div id=\"average_consumption_development_chart_div\"></div>";
+        $html .= "\n\n<h4 id=\"average-consumption-development-chart\">" . __( 'Average consumption development', 'media-consumption-log' ) . "</h4><hr />";
+        if ( $data->number_of_days > 1 ) {
+            $html .= "\n<div id=\"average_consumption_development_chart_div\"></div>";
+        } else {
+            $html .= "\n<p>" . __( 'Average consumption development graph will be visible tomorrow.', 'media-consumption-log' ) . "</p>";
+        }
 
         // Consumption count
         $html .= "\n\n<h4 id=\"consumption-count\">" . __( 'Consumption amount', 'media-consumption-log' ) . "</h4><hr />"
@@ -350,11 +352,7 @@ class MclStatistics {
             }
         }
 
-        $categories_string = MclHelpers::build_all_categories_string( $data->categories, false );
-
-        $since_count_string = str_replace( '%DATE%', $data->first_post_date->format( MclSettings::get_statistics_daily_date_format() ), __( 'Total count of different %CATEGORIES%, since the first post on the %DATE% (%DAYS% days).', 'media-consumption-log' ) );
-        $since_count_string = str_replace( '%DAYS%', $data->number_of_days, $since_count_string );
-        $since_count_string = str_replace( '%CATEGORIES%', $categories_string, $since_count_string );
+        $since_string = sprintf( __( 'Total count of different %s, since the first post on the %s (%s).', 'media-consumption-log' ), MclHelpers::build_all_categories_string( $data->categories, false ), $data->first_post_date->format( MclSettings::get_statistics_daily_date_format() ), sprintf( _n( '%s day', '%s days', $data->number_of_days, 'media-consumption-log' ), $data->number_of_days ) );
 
         $html .= "\n  </tbody>"
                 . "\n  <tfoot>"
@@ -367,11 +365,10 @@ class MclStatistics {
                 . "\n    </tr>"
                 . "\n  </tfoot>"
                 . "\n</table>"
-                . "\n<p>{$since_count_string}</p>";
+                . "\n<p>{$since_string}</p>";
 
         // Most consumed
-        $since_most_consumed_string = str_replace( '%DATE%', $data->first_post_date->format( MclSettings::get_statistics_daily_date_format() ), __( 'Most consumed serials, since the first post on the %DATE% (%DAYS% days).', 'media-consumption-log' ) );
-        $since_most_consumed_string = str_replace( '%DAYS%', $data->number_of_days, $since_most_consumed_string );
+        $since_string = sprintf( __( 'Most consumed serials, since the first post on the %s (%s).', 'media-consumption-log' ), $data->first_post_date->format( MclSettings::get_statistics_daily_date_format() ), sprintf( _n( '%s day', '%s days', $data->number_of_days, 'media-consumption-log' ), $data->number_of_days ) );
 
         $html .= "\n\n<h4 id=\"most-consumed\">" . __( 'Most consumed', 'media-consumption-log' ) . "</h4><hr />"
                 . "\n<table class=\"mcl_table\">"
@@ -409,7 +406,7 @@ class MclStatistics {
 
         $html .= "\n  </tbody>"
                 . "\n</table>"
-                . "\n<p>{$since_most_consumed_string}</p>";
+                . "\n<p>{$since_string}</p>";
 
         $html .= "\n\n<h4 id=\"milestones\">" . __( 'Milestones', 'media-consumption-log' ) . "</h4><hr />"
                 . "\n<table class=\"mcl_table\">"
@@ -435,11 +432,18 @@ class MclStatistics {
             $interval = $milestone_date->diff( $current_date );
             $interval_days = $interval->format( '%a' );
             $current_milestone = $milestone->milestone;
+            if ( $interval_days == 0 ) {
+                $ago_string = "(" . __( 'today', 'media-consumption-log' ) . ")";
+            } else if ( $interval_days == 1 ) {
+                $ago_string = "(" . __( 'yesterday', 'media-consumption-log' ) . ")";
+            } else {
+                $ago_string = "({$interval_days} " . __( 'days ago', 'media-consumption-log' ) . ")";
+            }
 
             $html .= "\n    <tr>"
                     . "\n      <td nowrap>{$current_milestone}</td>"
                     . "\n      <td><a href=\"{$milestone->post_link}\">{$milestone->post_title}</a>" . "</td>"
-                    . "\n      <td nowrap>" . $milestone_date->format( MclSettings::get_statistics_daily_date_format() ) . "<br />({$interval_days} " . __( 'days ago', 'media-consumption-log' ) . ")</td>"
+                    . "\n      <td nowrap>" . $milestone_date->format( MclSettings::get_statistics_daily_date_format() ) . "<br />{$ago_string}</td>"
                     . "\n    </tr>";
         }
 
