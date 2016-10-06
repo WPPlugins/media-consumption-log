@@ -157,12 +157,20 @@ class MclData {
                 $post->mcl_total = $data->tags[$post->tag_term_id]->mcl_total + $post->post_mcl;
                 $post->cats = $data->tags[$post->tag_term_id]->cats;
 
+                $post->mcl_total_in_cats = $data->tags[$post->tag_term_id]->mcl_total_in_cats;
+                if ( array_key_exists( $post->cat_id, $post->mcl_total_in_cats ) ) {
+                    $post->mcl_total_in_cats[$post->cat_id] += $post->post_mcl;
+                } else {
+                    $post->mcl_total_in_cats[$post->cat_id] = $post->post_mcl;
+                }
+
                 if ( !in_array( $post->cat_id, $post->cats ) ) {
                     $post->cats[] = $post->cat_id;
                 }
             } else {
                 $post->mcl_total = $post->post_mcl;
                 $post->cats = array( $post->cat_id );
+                $post->mcl_total_in_cats = array( $post->cat_id => $post->post_mcl );
             }
 
             $data->tags[$post->tag_term_id] = $post;
@@ -315,10 +323,12 @@ class MclData {
             $temp_tag->count = $tag->tag_count;
 
             $small_tag->tag_term_id = $tag->tag_term_id;
+            $small_tag->tag_slug = $tag->tag_slug;
             $small_tag->tag_name = MclCommaInTags::replace( $tag->tag_name );
             $small_tag->tag_link = get_tag_link( $temp_tag );
             $small_tag->cats = $tag->cats;
             $small_tag->mcl_total = $tag->mcl_total;
+            $small_tag->mcl_total_in_cats = $tag->mcl_total_in_cats;
 
             $tag = $small_tag;
         }
@@ -391,8 +401,8 @@ class MclData {
             $small_category->slug = $category->slug;
             $category = $small_category;
 
-            if ( array_key_exists( $category->term_id, $status ) && array_key_exists( MclSerialStatus::RUNNING, $status[$category->term_id] ) ) {
-                $category->mcl_tags_ongoing = $status[$category->term_id][MclSerialStatus::RUNNING];
+            if ( array_key_exists( $category->term_id, $status ) && array_key_exists( MclSerialsStatus::RUNNING, $status[$category->term_id] ) ) {
+                $category->mcl_tags_ongoing = $status[$category->term_id][MclSerialsStatus::RUNNING];
 
                 foreach ( $category->mcl_tags_ongoing as &$letter ) {
                     foreach ( $letter as &$tag_letter ) {
@@ -408,13 +418,13 @@ class MclData {
             } else {
                 $category->mcl_tags_ongoing = array();
             }
-            if ( array_key_exists( $category->term_id, $status ) && array_key_exists( MclSerialStatus::COMPLETE, $status[$category->term_id] ) ) {
-                $category->mcl_tags_complete = $status[$category->term_id][MclSerialStatus::COMPLETE];
+            if ( array_key_exists( $category->term_id, $status ) && array_key_exists( MclSerialsStatus::COMPLETE, $status[$category->term_id] ) ) {
+                $category->mcl_tags_complete = $status[$category->term_id][MclSerialsStatus::COMPLETE];
             } else {
                 $category->mcl_tags_complete = array();
             }
-            if ( array_key_exists( $category->term_id, $status ) && array_key_exists( MclSerialStatus::ABANDONED, $status[$category->term_id] ) ) {
-                $category->mcl_tags_abandoned = $status[$category->term_id][MclSerialStatus::ABANDONED];
+            if ( array_key_exists( $category->term_id, $status ) && array_key_exists( MclSerialsStatus::ABANDONED, $status[$category->term_id] ) ) {
+                $category->mcl_tags_abandoned = $status[$category->term_id][MclSerialsStatus::ABANDONED];
             } else {
                 $category->mcl_tags_abandoned = array();
             }

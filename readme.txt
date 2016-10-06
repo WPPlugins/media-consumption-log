@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Tags: media consumption log, track, tv shows, movies, books, comics, games, serials, media
 Requires at least: 4.4
 Tested up to: 4.6
-Stable tag: 2.2.4
+Stable tag: 2.3.0
 License: GPLv2 or later
 
 This plugin helps you to keep track of the tv shows, movies, books, comics, games and other things you are consuming.
@@ -48,7 +48,7 @@ To create a statistics page make a new site and add the shortcode "[mcl-stats]" 
 = Quick Post =
 In Quick post you can easily create a new post for a running serial. Check the screenshots for example.
 
-= Serial Status =
+= Serials Status =
 Here you can change the status of a serial to running, complete or abandoned. Complete and abandoned serials will not show up in Quick post and also will be separated on the status page.
 
 = Forgotten =
@@ -121,12 +121,16 @@ No questions at the moment.
 1. Status
 2. Statistics
 3. Quick Post
-4. Serial Status
+4. Serials Status
 5. Forgotten
 6. Settings
 
 
 == Changelog ==
+
+= 2.3.0 =
+* Added consumed in Status
+* Removed german language files, now using: https://translate.wordpress.org/projects/wp-plugins/media-consumption-log
 
 = 2.2.4 =
 * Fixed little date bug with timezones in milestones
