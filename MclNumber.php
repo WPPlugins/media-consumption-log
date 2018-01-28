@@ -1,7 +1,7 @@
 <?php
 
 /*
-  Copyright (C) 2014-2017 Andreas Giemza <andreas@giemza.net>
+  Copyright (C) 2014-2018 Andreas Giemza <andreas@giemza.net>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -20,7 +20,7 @@
 
 class MclNumber {
 
-	public static function add_default_custom_field_in_new_post( $post_id ) {
+	public static function add_default_custom_field( $post_id ) {
 		add_post_meta( $post_id, 'mcl_number', '', true );
 	}
 

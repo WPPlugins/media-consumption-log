@@ -1,7 +1,7 @@
 <?php
 
 /*
-  Copyright (C) 2014-2017 Andreas Giemza <andreas@giemza.net>
+  Copyright (C) 2014-2018 Andreas Giemza <andreas@giemza.net>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -79,6 +79,10 @@ class MclData {
 		$data->cat_serial_abandoned	 = false;
 		$data->cat_non_serial		 = false;
 
+		if ( empty( $data->categories ) ) {
+			return $data;
+		}
+
 		// Get all posts with category, tag, mcl_number and tag status
 		$posts = $wpdb->get_results( "
             SELECT posts_with_data.*,
@@ -147,6 +151,10 @@ class MclData {
 		$milstone_post_indicator = "";
 
 		foreach ( $posts as &$post ) {
+			if ( !MclHelpers::is_monitored_category( $post->cat_id ) ) {
+				continue;
+			}
+
 			// Count mcl_number of categories
 			if ( array_key_exists( $post->cat_id, $data->total_consumption ) ) {
 				$data->total_consumption[ $post->cat_id ] += $post->post_mcl;
