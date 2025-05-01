@@ -1,5 +1,5 @@
 /*
- Copyright (C) 2014-2018 Andreas Giemza <andreas@giemza.net>
+ Copyright (C) 2014-2025 Andreas Giemza <andreas@giemza.net>
  
  This program is free software; you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -28,7 +28,7 @@ table.mcl_table {
 }
 
 table.mcl_table thead tr td,
-table.mcl_table thead tr th { 
+table.mcl_table thead tr th {
     vertical-align: top;
     border:         none;
     border-bottom:  1px solid #E1E1E1;
@@ -46,7 +46,7 @@ table.mcl_table tbody tr:nth-child(even){
 }
 
 table.mcl_table tfoot tr td,
-table.mcl_table tfoot tr th { 
+table.mcl_table tfoot tr th {
     vertical-align: top;
     border:         none;
     border-top:     1px solid #E1E1E1;

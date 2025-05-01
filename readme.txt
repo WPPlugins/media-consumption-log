@@ -3,8 +3,8 @@ Contributors: hurik
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=W3KL56CXEGRTN
 Tags: media consumption log, track, tv shows, movies, books, comics, games, serials, media
 Requires at least: 4.4
-Tested up to: 4.9
-Stable tag: 2.4.1
+Tested up to: 6.8
+Stable tag: 2.5.3
 License: GPLv2 or later
 
 This plugin helps you to keep track of the tv shows, movies, books, comics, games and other things you are consuming.
@@ -122,13 +122,27 @@ No questions at the moment.
 1. Status
 2. Statistics
 3. Quick Post - Serials
-4- Quick Post - Non Serials
+4. Quick Post - Non Serials
 5. Serials Status
 6. Forgotten
 7. Settings
 
 
 == Changelog ==
+
+= 2.5.3 =
+* Minor fixes
+* Text improvements
+
+= 2.5.2 =
+* Fixed annotations in Google Charts
+
+= 2.5.1 =
+* A lot of small improvements
+
+= 2.5.0 =
+* Added mcl_number column in admin posts view
+* Added mcl_number calculating support for chapters which have three or more segments (for example B4C01P02 to B4C01P04)
 
 = 2.4.1 =
 * Minor fixes and improvements

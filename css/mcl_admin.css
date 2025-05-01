@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2014-2018 Andreas Giemza <andreas@giemza.net>
+  Copyright (C) 2014-2025 Andreas Giemza <andreas@giemza.net>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -36,7 +36,7 @@ div.anchor {
     div.anchor {
         display:    block;
         position:   relative;
-        top:        0px; 
+        top:        0px;
         visibility: hidden;
     }
 }
@@ -48,9 +48,9 @@ div.anchor {
     left:       0;
     height:     100%;
     width:      100%;
-    background: rgba( 255, 255, 255, .8 ) 
+    background: rgba( 255, 255, 255, .8 )
         url('images/loading.gif')
-        50% 50% 
+        50% 50%
         no-repeat;
 }
 
