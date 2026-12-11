@@ -4,16 +4,18 @@
   Plugin Name: Media Consumption Log
   Plugin URI: https://github.com/hurik/wordpress-media-consumption-log
   Description: This plugin helps you to keep track of the tv shows, movies, books, comics, games and other things you are consuming.
-  Version: 2.8.6
+  Version: 3.0.0
+  Requires at least: 7.2
+  Requires PHP: 7.4
   Author: Andreas Giemza
   Author URI: http://www.andreasgiemza.de
-  License: MIT
+  License: GPLv2 or later
+  License URI: https://www.gnu.org/licenses/gpl-2.0.html
   Text Domain: media-consumption-log
-  Domain Path: /languages
  */
 
 /*
-  Copyright (C) 2014-2025 Andreas Giemza <andreas@giemza.net>
+  Copyright (C) 2014-2026 Andreas Giemza <andreas@giemza.net>
 
   This program is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
@@ -30,19 +32,12 @@
   51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
 
-define('PLUGIN_VERSION', '2.8.6');
+defined('ABSPATH') || exit;
 
-require_once dirname(__FILE__) . '/MclAdminHooks.php';
-require_once dirname(__FILE__) . '/MclCommaInTags.php';
-require_once dirname(__FILE__) . '/MclData.php';
-require_once dirname(__FILE__) . '/MclForgotten.php';
-require_once dirname(__FILE__) . '/MclHelpers.php';
-require_once dirname(__FILE__) . '/MclHooks.php';
-require_once dirname(__FILE__) . '/MclNumber.php';
-require_once dirname(__FILE__) . '/MclQuickPost.php';
-require_once dirname(__FILE__) . '/MclSerialsStatus.php';
-require_once dirname(__FILE__) . '/MclSettings.php';
-require_once dirname(__FILE__) . '/MclStatistics.php';
-require_once dirname(__FILE__) . '/MclStatus.php';
+define('MCL_VERSION', '3.0.0');
 
-register_activation_hook(__FILE__, array('MclAdminHooks', 'register_activation_hook'));
+foreach (['MclAdminHooks', 'MclCommaInTags', 'MclData', 'MclForgotten', 'MclHelpers', 'MclHooks', 'MclNumber', 'MclQuickPost', 'MclSerialsStatus', 'MclSettings', 'MclStatistics', 'MclStatus'] as $mcl_class) {
+    require_once __DIR__ . "/{$mcl_class}.php";
+}
+
+register_activation_hook(__FILE__, ['MclAdminHooks', 'register_activation_hook']);

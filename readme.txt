@@ -2,10 +2,12 @@
 Contributors: hurik
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=W3KL56CXEGRTN
 Tags: media consumption log, track, tv shows, movies, books, comics, games, serials, media
-Requires at least: 4.4
-Tested up to: 6.8
-Stable tag: 2.8.6
+Requires at least: 7.2
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 3.0.0
 License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 This plugin helps you to keep track of the tv shows, movies, books, comics, games and other things you are consuming.
 
@@ -99,6 +101,9 @@ The plugin also support comma in tags. When you create a new tag with a comma, r
 = Support =
 If you have a problem, question or suggestion please post it on the [plugins github page](https://github.com/hurik/wordpress-media-consumption-log) or write me an [email](mailto:andreas@giemza.net).
 
+= Third-party libraries =
+This plugin includes [Chart.js](https://www.chartjs.org/) 4.6.3 (MIT License, see js/vendor/chart.js-LICENSE.md) for the statistics charts.
+
 
 == Installation ==
 
@@ -129,6 +134,39 @@ No questions at the moment.
 
 
 == Changelog ==
+
+= 3.0.0 =
+* Charts with Chart.js 4.6.3 (MIT, included in the plugin) instead of Google Charts, no external requests anymore
+* Charts: legend entries can be hidden, the totals follow; tooltips with total
+* Fixed: Monthly labels like "12.2020" were shown as "12.202"
+* License in the plugin header corrected to GPLv2 or later (like readme and source files)
+
+= 2.9.0 =
+* Cleaned-up and shorter code, no changes of the functions
+
+= 2.8.11 =
+* Requires WordPress 7.2 and PHP 7.4, tested with PHP 8
+* Code uses PHP 7.4 syntax (short arrays, ??, arrow functions)
+* JavaScript prepared for jQuery 4 (.on() instead of event shorthands)
+
+= 2.8.10 =
+* Fixed: Years were shown as 0, 1, 2, ... when the yearly statistics size is set
+* Fixed: Quick Post next titles for titles without unit ("Name - 5")
+* Fixed: Rename serial didn't change post titles of serials with "&"
+* Fixed: Tag names starting with "--" and get_terms results with keys
+* Fixed: mcl_number with "to" but without numbers
+* Fixed: Duplicate HTML ids and invalid HTML, wrong title of the empty Forgotten page
+* Quick Post in the admin bar only for users who can use it
+
+= 2.8.9 =
+* Security: Escaped output on all pages
+* Fixed: Serial names with "&" were shown as "&amp;" in Serials Status and Forgotten
+
+= 2.8.8 =
+* Faster and less memory hungry rebuild of the data
+
+= 2.8.7 =
+* Security: Nonce and capability checks for all AJAX actions, prepared queries and sanitized settings
 
 = 2.8.6 =
 * Improved seperators
